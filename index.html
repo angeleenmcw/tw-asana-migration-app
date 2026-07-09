@@ -662,8 +662,9 @@ input.mono { font-family: var(--font-mono); font-size: 13px; }
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
             <input type="checkbox" id="opt-statusupdates" checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate project status updates
           </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);border-top:1px solid var(--border,rgba(255,255,255,0.08));margin-top:6px;padding-top:10px;">
-            <input type="checkbox" id="opt-delta" style="accent-color:var(--accent);width:15px;height:15px;" /> <span><strong>Delta sync (add-only)</strong> — skip items already in Asana; only create what's missing. Matches by TW ID, falling back to name.</span>
+          <label style="grid-column:1 / -1;display:flex;align-items:flex-start;gap:8px;cursor:pointer;color:var(--text);border-top:1px solid var(--border,rgba(255,255,255,0.08));margin-top:10px;padding-top:12px;">
+            <input type="checkbox" id="opt-delta" style="accent-color:var(--accent);width:15px;height:15px;margin-top:2px;flex:0 0 auto;" />
+            <span><strong>Delta sync (add-only re-run)</strong><br/><span style="color:var(--muted);font-size:13px;">Only import items that aren't already in Asana. Existing projects, sections, and tasks are matched (by TW ID, falling back to name) and skipped — nothing is duplicated or overwritten. Leave unchecked for a normal full migration.</span></span>
           </label>
         </div>
       </div>
