@@ -664,7 +664,7 @@ input.mono { font-family: var(--font-mono); font-size: 13px; }
           </label>
           <label style="grid-column:1 / -1;display:flex;align-items:flex-start;gap:8px;cursor:pointer;color:var(--text);border-top:1px solid var(--border,rgba(255,255,255,0.08));margin-top:10px;padding-top:12px;">
             <input type="checkbox" id="opt-delta" style="accent-color:var(--accent);width:15px;height:15px;margin-top:2px;flex:0 0 auto;" />
-            <span><strong>Delta sync (add-only re-run)</strong><br/><span style="color:var(--muted);font-size:13px;">Only import items that aren't already in Asana. Existing projects, sections, and tasks are matched (by TW ID, falling back to name) and skipped — nothing is duplicated or overwritten. Leave unchecked for a normal full migration.</span></span>
+            <span><strong>Delta sync (re-run)</strong><br/><span style="color:var(--muted);font-size:13px;">Re-import from Teamwork: creates tasks that aren't in Asana yet, and updates existing ones with changes to completion, custom fields, comments, attachments, and tags. Matches by TW ID, falling back to name. Nothing is duplicated. Leave unchecked for a normal full migration.</span></span>
           </label>
         </div>
       </div>
@@ -2092,6 +2092,198 @@ function registerNewSubtask(twId, name, parentGid, gid) {
   deltaIndex.subtasksByName[`${parentGid}::${lc(name)}`] = gid;
 }
 
+// ══════════════════════════════════════════════════════════
+// UPDATE SYNC — reconcile an EXISTING Asana task against Teamwork.
+// Add-only per sub-item: only pushes what differs / is missing.
+// Called by migrateTask when a match is found (instead of skipping).
+// ══════════════════════════════════════════════════════════
+
+const syncStats = { fieldsUpdated:0, commentsAdded:0, attachmentsAdded:0, tagsAdded:0, completionChanged:0 };
+function resetSyncStats() { Object.keys(syncStats).forEach(k => syncStats[k] = 0); }
+
+// Format a Teamwork datetime to YYYY-MM-DD for embedding in comments.
+function twDateStamp(c) {
+  const raw = c['datetime'] || c['posted-on'] || c['created-on'] || c['createdAt'] || c['date'] || '';
+  const d = parseDate(raw);
+  return d || '';
+}
+
+// Build the canonical comment text we write to Asana (author + date + body).
+// Matching future runs against this exact format is what makes dedup reliable.
+function formatCommentText(author, dateStamp, body) {
+  const who = author || 'Unknown';
+  return dateStamp ? `[${who} · ${dateStamp}] ${body}` : `[${who}] ${body}`;
+}
+
+// Normalize a string for fuzzy comparison (whitespace/case-insensitive).
+function normText(s) { return (s || '').toString().replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+// Fetch existing Asana stories (comments) for a task; return array of normalized bodies.
+async function getExistingStoryTexts(taskGid) {
+  try {
+    const d = await asanaFetch(`/tasks/${taskGid}/stories?opt_fields=text,type,resource_subtype&limit=100`);
+    return (d.data || [])
+      .filter(s => s.type === 'comment' || s.resource_subtype === 'comment_added')
+      .map(s => normText(s.text));
+  } catch (e) { return []; }
+}
+
+// Fetch existing Asana attachment names for a task.
+async function getExistingAttachmentNames(taskGid) {
+  try {
+    const d = await asanaFetch(`/attachments?parent=${taskGid}&opt_fields=name&limit=100`);
+    return new Set((d.data || []).map(a => normText(a.name)));
+  } catch (e) { return new Set(); }
+}
+
+// Fetch a task's current completion + custom field values for comparison.
+async function getExistingTaskState(taskGid) {
+  try {
+    const d = await asanaFetch(`/tasks/${taskGid}?opt_fields=completed,custom_fields.name,custom_fields.display_value,custom_fields.enum_value.name,tags.name`);
+    return d.data || {};
+  } catch (e) { return {}; }
+}
+
+// ── Reconcile comments: add only those whose (author+date+text) fingerprint is absent ──
+async function syncComments(twItem, taskGid) {
+  let comments = [];
+  try {
+    const d = await twFetch(`/tasks/${twItem.id}/comments.json`);
+    comments = d.comments || [];
+  } catch (e) { return; }
+  if (!comments.length) return;
+
+  const existing = await getExistingStoryTexts(taskGid);
+  const existingSet = new Set(existing);
+
+  for (const c of comments) {
+    const author = `${c['author-firstname']||''} ${c['author-lastname']||''}`.trim();
+    const stamp  = twDateStamp(c);
+    const body   = stripHtml(c.body || '');
+    if (!body) continue;
+    const text = formatCommentText(author, stamp, body);
+    const fp   = normText(text);
+    // Also treat the legacy format (author + text, no date) as a match so we
+    // don't re-post comments migrated by the old code.
+    const legacyFp = normText(`[${author||'Unknown'}] ${body}`);
+    if (existingSet.has(fp) || existingSet.has(legacyFp)) continue;
+    try {
+      await asanaPost(`/tasks/${taskGid}/stories`, { text });
+      existingSet.add(fp);
+      syncStats.commentsAdded++;
+      S.stats.comments++; updateStats();
+    } catch (e) { log('warn', `        Sync comment failed: ${e.message}`); }
+  }
+}
+
+// ── Reconcile attachments: add only files whose name is not already attached ──
+async function syncAttachments(twItem, taskGid) {
+  let files = [];
+  try {
+    const d = await twFetch(`/tasks/${twItem.id}/files.json`);
+    files = d.files || [];
+  } catch (e) { return; }
+  if (!files.length) return;
+
+  const existingNames = await getExistingAttachmentNames(taskGid);
+
+  for (const att of files) {
+    const downloadUrl = att.downloadURL || att.fileURL || att.download_url;
+    const linkUrl     = att.url || att.externalUrl || att.external_url;
+    const name        = att.name || att.fileName || 'attachment';
+    if (existingNames.has(normText(name))) continue;   // already present
+    const isLink = !downloadUrl && linkUrl;
+    try {
+      if (isLink) {
+        await asanaPost(`/tasks/${taskGid}/stories`, { text: `[Link] ${name}: ${linkUrl}` });
+      } else if (downloadUrl) {
+        const blob = await fetch(downloadUrl, {
+          headers: { 'Authorization': 'Basic ' + btoa(S.twKey + ':x') }
+        }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); });
+        await asanaUploadAttachment(taskGid, name, blob);
+      }
+      existingNames.add(normText(name));
+      syncStats.attachmentsAdded++;
+    } catch (e) { log('warn', `        Sync attachment "${name}" failed: ${e.message}`); }
+  }
+}
+
+// ── Reconcile tags: add any missing (Asana dedups applied tags automatically) ──
+async function syncTags(twItem, taskGid, existingTagNames) {
+  const have = new Set((existingTagNames || []).map(normText));
+  for (const tag of getTaskTags(twItem)) {
+    const tagName = (tag.name || '').trim();
+    if (!tagName || have.has(normText(tagName))) continue;
+    try {
+      const tgid = await getOrCreateTag(tagName);
+      if (tgid) { await asanaPost(`/tasks/${taskGid}/addTag`, { tag: tgid }); syncStats.tagsAdded++; }
+    } catch (e) { log('warn', `        Sync tag "${tagName}" failed: ${e.message}`); }
+  }
+}
+
+// ── Reconcile completion: overwrite if Teamwork now differs from Asana ──
+async function syncCompletion(twTask, taskGid, currentCompleted) {
+  if (!S.opts.completion) return;
+  const twCompleted = (twTask.completed === true || twTask.completed === 'yes' || twTask['completed'] === 1);
+  if (twCompleted !== !!currentCompleted) {
+    try {
+      await asanaPut(`/tasks/${taskGid}`, { completed: twCompleted });
+      syncStats.completionChanged++;
+    } catch (e) { log('warn', `        Sync completion failed: ${e.message}`); }
+  }
+}
+
+// ── Reconcile a single enum/text custom field: overwrite if different ──
+async function syncCFValue(taskGid, cfGid, newValueGidOrText, currentDisplay, isEnum, newDisplay) {
+  if (!cfGid) return;
+  // Compare display values; skip the write if they already match.
+  if (currentDisplay != null && normText(currentDisplay) === normText(newDisplay)) return;
+  try {
+    await asanaPut(`/tasks/${taskGid}`, { custom_fields: { [cfGid]: newValueGidOrText } });
+    syncStats.fieldsUpdated++;
+  } catch (e) { log('warn', `        Sync CF failed: ${e.message}`); }
+}
+
+// Master per-task reconciliation for an EXISTING task.
+async function syncExistingTask(twTask, taskGid, workflowCF) {
+  const state = await getExistingTaskState(taskGid);
+  const cfDisplay = {};
+  (state.custom_fields || []).forEach(cf => { cfDisplay[cf.name] = cf.display_value; });
+  const tagNames = (state.tags || []).map(t => t.name);
+
+  // Completion
+  await syncCompletion(twTask, taskGid, state.completed);
+
+  // Workflow Status / Priority / Stage (enum CFs) + native priority
+  if (workflowCF) {
+    const rawStatus = (twTask['status'] || twTask['taskStatus'] || twTask['task-status'] || '')
+      .toString().toLowerCase().trim().replace(/[\s\-]+/g, '_');
+    const workflowLabel = TW_TASK_STATUS_MAP[rawStatus] ||
+      WORKFLOW_STATUS_OPTIONS.find(o => o.toLowerCase() === rawStatus.replace(/_/g,' '));
+    if (workflowLabel && workflowCF.cfGid && workflowCF.enumMap[workflowLabel]) {
+      await syncCFValue(taskGid, workflowCF.cfGid, workflowCF.enumMap[workflowLabel],
+        cfDisplay[WORKFLOW_CF_NAME], true, workflowLabel);
+    }
+    const twPriority = (twTask['priority'] || '').toLowerCase().trim();
+    const priorityLabel = { high:'High', medium:'Medium', low:'Low' }[twPriority];
+    if (priorityLabel && workflowCF.priorityCfGid && workflowCF.priorityEnumMap[priorityLabel]) {
+      await syncCFValue(taskGid, workflowCF.priorityCfGid, workflowCF.priorityEnumMap[priorityLabel],
+        cfDisplay['Priority'], true, priorityLabel);
+    }
+    const twStage = (twTask['boardColumn'] && twTask['boardColumn']['name'])
+      || twTask['board-column-name'] || twTask['columnName'] || '';
+    if (twStage && workflowCF.stageCfGid) {
+      const stageGid = await getOrCreateStageOption(twStage, workflowCF);
+      if (stageGid) await syncCFValue(taskGid, workflowCF.stageCfGid, stageGid, cfDisplay['Stage'], true, twStage);
+    }
+  }
+
+  // Comments, attachments, tags
+  if (S.opts.comments)     await syncComments(twTask, taskGid);
+  if (S.opts.attachments)  await syncAttachments(twTask, taskGid);
+  if (S.opts.tags)         await syncTags(twTask, taskGid, tagNames);
+}
+
 
 // ═══ js/migration.js ═══
 // migration.js — step 5: full migration orchestrator
@@ -2390,7 +2582,8 @@ async function startMigration() {
 
   // ── Delta pre-scan ────────────────────────────────────────
   if (S.deltaMode) {
-    log('section', '▸ Delta mode: add-only. Existing items will be skipped, not duplicated.');
+    log('section', '▸ Delta mode: sync. New items are created; existing items are updated with changes from Teamwork.');
+    resetSyncStats();
     await buildDeltaIndex(portfolioGid);
   }
 
@@ -2428,9 +2621,11 @@ async function startMigration() {
     `${S.stats.errors} error(s).`;
   log('success', `Done. ${S.stats.tasks} tasks, ${S.stats.comments} comments, ${S.stats.statusUpdates} status updates, ${S.stats.errors} errors.`);
   if (S.deltaMode) {
-    log('section', '▸ Delta summary (add-only):');
+    log('section', '▸ Delta summary (sync):');
     log('info', `  Projects: ${deltaStats.createdProjects} created, ${deltaStats.skippedProjects} already existed.`);
-    log('info', `  Tasks: ${deltaStats.createdTasks} created, ${deltaStats.skippedTasks} skipped (already existed).`);
+    log('info', `  Tasks: ${deltaStats.createdTasks} created, ${deltaStats.skippedTasks} existed (checked for updates).`);
+    log('info', `  Updates applied: ${syncStats.fieldsUpdated} field(s), ${syncStats.completionChanged} completion change(s), `
+      + `${syncStats.commentsAdded} comment(s), ${syncStats.attachmentsAdded} attachment(s), ${syncStats.tagsAdded} tag(s).`);
     if (deltaStats.weakMatches > 0)
       log('warn', `  ${deltaStats.weakMatches} weak match(es) by name only (no TW ID) — review these to confirm they are not false matches.`);
   }
@@ -2582,10 +2777,12 @@ async function migrateTask(twTask, projectGid, sectionGid, userMap, attachedCFs,
       deltaStats.skippedTasks++;
       if (hit.weak) {
         deltaStats.weakMatches++;
-        log('warn', `      ~ Exists (name match, weak): ${twTask.content || twTask.name || 'task'}`);
+        log('warn', `      ~ Exists (name match, weak) — syncing updates: ${twTask.content || twTask.name || 'task'}`);
       } else {
-        log('muted', `      = Exists (TW ID): ${twTask.content || twTask.name || 'task'}`);
+        log('muted', `      = Exists (TW ID) — syncing updates: ${twTask.content || twTask.name || 'task'}`);
       }
+      try { await syncExistingTask(twTask, hit.gid, workflowCF); }
+      catch (e) { log('warn', `        Sync failed: ${e.message}`); }
       return hit.gid;
     }
   }
@@ -2844,9 +3041,11 @@ async function applyComments(twItem, taskGid) {
     const d = await twFetch(`/tasks/${twItem.id}/comments.json`);
     for (const c of (d.comments || [])) {
       const author = `${c['author-firstname']||''} ${c['author-lastname']||''}`.trim();
-      await asanaPost(`/tasks/${taskGid}/stories`, {
-        text: `[${author}] ${stripHtml(c.body || '')}`
-      });
+      const rawDate = c['datetime'] || c['posted-on'] || c['created-on'] || c['createdAt'] || c['date'] || '';
+      const stamp   = parseDate(rawDate) || '';
+      const body    = stripHtml(c.body || '');
+      const text    = stamp ? `[${author||'Unknown'} · ${stamp}] ${body}` : `[${author||'Unknown'}] ${body}`;
+      await asanaPost(`/tasks/${taskGid}/stories`, { text });
       S.stats.comments++;
       updateStats();
     }
