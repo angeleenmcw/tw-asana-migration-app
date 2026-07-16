@@ -8,8 +8,33 @@ function parseDate(v) {
   return m ? m[1] : null;
 }
 
+// Convert HTML to plain text, preserving links as "text (url)"
 function stripHtml(s) {
-  return (s || '').replace(/<[^>]+>/g, '').trim();
+  if (!s) return '';
+  return s
+    // Convert <a href="url">text</a> → text (url)
+    .replace(/<a\s[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>/gi, (_, url, text) => {
+      const t = text.replace(/<[^>]+>/g, '').trim();
+      // If link text and URL are the same, just show the URL once
+      if (t && t !== url && !url.includes(t)) return `${t} (${url})`;
+      return url;
+    })
+    // Convert <br> and </p> to newlines
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/li>/gi, '\n')
+    // Strip all remaining tags
+    .replace(/<[^>]+>/g, '')
+    // Decode common HTML entities
+    .replace(/&amp;/g,  '&')
+    .replace(/&lt;/g,   '<')
+    .replace(/&gt;/g,   '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g,  "'")
+    .replace(/&nbsp;/g, ' ')
+    // Collapse excess whitespace/newlines
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function esc(s) {

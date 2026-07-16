@@ -1,0 +1,2831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Teamwork → Asana Migration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+/* ── Reset & Variables ─────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d0f14;
+  --surface: #141720;
+  --surface2: #1b1f2e;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #eeeef0;
+  --muted: #7b7f8e;
+  --accent: #5b6af0;
+  --accent2: #8b5cf6;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --tw: #e8552a;
+  --asana: #f06a6a;
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius: 10px;
+  --radius-lg: 16px;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── Header ─────────────────────────────────────────────── */
+header {
+  padding: 1.25rem 2rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  background: rgba(13,15,20,0.94);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+}
+
+.logo {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  width: 30px; height: 30px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+
+/* ── Step nav ───────────────────────────────────────────── */
+.steps-nav {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.step-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.step-btn.active { background: var(--accent); color: #fff; }
+.step-btn.done   { color: var(--success); }
+.step-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ── Main layout ────────────────────────────────────────── */
+main {
+  flex: 1;
+  padding: 2.5rem 2rem;
+  max-width: 980px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ── Panels ─────────────────────────────────────────────── */
+.panel { display: none; animation: fadeUp 0.3s ease; }
+.panel.active { display: block; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.panel-title {
+  font-family: var(--font-head);
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin-bottom: 0.3rem;
+  letter-spacing: -0.03em;
+}
+.panel-sub { color: var(--muted); font-size: 14px; margin-bottom: 2rem; }
+
+/* ── Cards ──────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.card-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.badge-tw      { background: var(--tw); }
+.badge-asana   { background: var(--asana); }
+.badge-accent  { background: var(--accent); }
+.badge-success { background: var(--success); }
+
+/* ── Form elements ──────────────────────────────────────── */
+.field { margin-bottom: 1rem; }
+.field:last-child { margin-bottom: 0; }
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.01em;
+}
+
+input[type=text],
+input[type=password],
+select {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  appearance: none;
+}
+
+input[type=text]:focus,
+input[type=password]:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(91,106,240,0.15);
+}
+
+input.mono { font-family: var(--font-mono); font-size: 13px; }
+.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ── Buttons ────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  border: none;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #4a58e0; transform: translateY(-1px); }
+
+.btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+.btn-success { background: var(--success); color: #000; }
+.btn-success:hover:not(:disabled) { background: #16a34a; }
+
+.btn-danger { background: rgba(239,68,68,0.12); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+.btn-row { display: flex; gap: 10px; align-items: center; margin-top: 1.25rem; flex-wrap: wrap; }
+
+/* ── Status rows ────────────────────────────────────────── */
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  margin-top: 1rem;
+}
+.status-row.success { background: rgba(34,197,94,0.08);  border: 1px solid rgba(34,197,94,0.2);  color: var(--success); }
+.status-row.error   { background: rgba(239,68,68,0.08);  border: 1px solid rgba(239,68,68,0.2);  color: var(--danger); }
+.status-row.loading { background: rgba(91,106,240,0.08); border: 1px solid rgba(91,106,240,0.2); color: #8b9cf4; }
+.status-row.warning { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); color: var(--warning); }
+
+/* ── Pills ──────────────────────────────────────────────── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pill-accent  { background: rgba(91,106,240,0.15); color: #8b9cf4;       border: 1px solid rgba(91,106,240,0.2); }
+.pill-success { background: rgba(34,197,94,0.1);   color: var(--success); border: 1px solid rgba(34,197,94,0.2); }
+.pill-warn    { background: rgba(245,158,11,0.1);  color: var(--warning); border: 1px solid rgba(245,158,11,0.2); }
+.pill-danger  { background: rgba(239,68,68,0.1);   color: var(--danger);  border: 1px solid rgba(239,68,68,0.2); }
+
+/* ── Project list ───────────────────────────────────────── */
+.search-bar { display: flex; gap: 8px; margin-bottom: 1rem; align-items: center; }
+.search-bar input { flex: 1; }
+
+.project-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.project-list::-webkit-scrollbar { width: 5px; }
+.project-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.project-row:last-child { border-bottom: none; }
+.project-row:hover { background: var(--surface2); }
+.project-row.selected { background: rgba(91,106,240,0.08); }
+.project-row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+
+.proj-info { flex: 1; min-width: 0; }
+.proj-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-row.selected .proj-name { color: #8b9cf4; }
+.proj-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.proj-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.list-empty { padding: 2.5rem; text-align: center; color: var(--muted); font-size: 14px; }
+
+/* ── User grid ──────────────────────────────────────────── */
+.user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+
+.user-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.user-card:hover { border-color: var(--border2); }
+.user-card.selected { border-color: var(--accent); background: rgba(91,106,240,0.08); }
+
+.avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600;
+  flex-shrink: 0; color: #fff;
+}
+
+.user-info { min-width: 0; flex: 1; }
+.user-name  { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-email { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Target tabs ────────────────────────────────────────── */
+.target-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 1.25rem;
+  width: fit-content;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 16px;
+  border-radius: calc(var(--radius) - 2px);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.tab-btn.active { background: var(--accent); color: #fff; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── Hierarchy builder ──────────────────────────────────── */
+.hier-builder {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+.hier-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.hier-row:last-child { margin-bottom: 0; }
+.hier-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); width: 80px; flex-shrink: 0; }
+.hier-line { width: 1px; height: 28px; background: var(--border2); margin-left: 40px; margin-bottom: 2px; }
+
+/* ── Summary stats ──────────────────────────────────────── */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+
+.stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+.stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.stat-value { font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; line-height: 1; }
+
+/* ── Migration progress ─────────────────────────────────── */
+.mig-progress-wrap {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.mig-overall { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+.mig-overall-label { font-size: 13px; font-weight: 500; min-width: 120px; }
+
+.progress-bar-bg { flex: 1; height: 8px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 4px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+.progress-pct { font-family: var(--font-mono); font-size: 12px; color: var(--muted); min-width: 36px; text-align: right; }
+
+.proj-progress-list { margin-top: 1rem; }
+.proj-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.proj-prog-row:last-child { border-bottom: none; }
+.proj-prog-name { font-size: 13px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-prog-bar-bg { width: 120px; height: 5px; background: var(--surface); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+.proj-prog-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s; }
+.proj-prog-status { font-size: 11px; min-width: 60px; text-align: right; flex-shrink: 0; }
+
+/* ── Log ────────────────────────────────────────────────── */
+.log-wrap {
+  background: #080a0e;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  height: 340px;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.log-wrap::-webkit-scrollbar { width: 5px; }
+.log-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+.log-line    { display: flex; gap: 10px; align-items: baseline; }
+.log-time    { color: #4b5563; flex-shrink: 0; }
+.log-info    { color: #93c5fd; }
+.log-success { color: var(--success); }
+.log-warn    { color: var(--warning); }
+.log-error   { color: var(--danger); }
+.log-muted   { color: #4b5563; }
+.log-section { color: #c084fc; font-weight: 500; }
+
+/* ── Complete card ──────────────────────────────────────── */
+.complete-card {
+  background: rgba(34,197,94,0.06);
+  border: 1px solid rgba(34,197,94,0.2);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+.complete-icon  { font-size: 2.5rem; margin-bottom: 0.75rem; }
+.complete-title { font-family: var(--font-head); font-size: 1.3rem; font-weight: 700; color: var(--success); margin-bottom: 0.5rem; }
+.complete-sub   { font-size: 14px; color: var(--muted); }
+
+/* ── Animations ─────────────────────────────────────────── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { display: inline-block; animation: spin 0.7s linear infinite; }
+
+.divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+
+/* ── Responsive ─────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .input-row { grid-template-columns: 1fr; }
+  .steps-nav { display: none; }
+  main { padding: 1.5rem 1rem; }
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo"><div class="logo-icon">⇄</div>TW → Asana</div>
+    <nav class="steps-nav">
+      <button class="step-btn active" onclick="goTo(0)" id="snav-0">1 · Credentials</button>
+      <button class="step-btn" onclick="goTo(1)" id="snav-1" disabled>2 · Projects</button>
+      <button class="step-btn" onclick="goTo(2)" id="snav-2" disabled>3 · Users</button>
+      <button class="step-btn" onclick="goTo(3)" id="snav-3" disabled>4 · Asana target</button>
+      <button class="step-btn" onclick="goTo(4)" id="snav-4" disabled>5 · Migrate</button>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- STEP 1: Credentials -->
+    <div class="panel active" id="panel-0">
+      <div class="panel-title">Connect your accounts</div>
+      <div class="panel-sub">Enter your API credentials to connect Teamwork and Asana.</div>
+      <div class="card">
+        <div class="card-title"><span class="badge badge-tw"></span>Teamwork</div>
+        <div class="input-row">
+          <div class="field">
+            <label>API Key</label>
+            <input class="mono" type="password" id="tw-key" placeholder="twp_xxxxxxxxxxxx" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label>Domain</label>
+            <input type="text" id="tw-domain" placeholder="projects.yourcompany.com" />
+          </div>
+        </div>
+        <div id="tw-status"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="badge badge-asana"></span>Asana</div>
+        <div class="input-row">
+          <div class="field">
+            <label>Personal Access Token</label>
+            <input class="mono" type="password" id="asana-pat" placeholder="1/xxxxxxxxxxxxxxxx" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label>Workspace GID</label>
+            <input class="mono" type="text" id="asana-ws" placeholder="1234567890123456" />
+          </div>
+        </div>
+        <div id="asana-status"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-connect" onclick="testCredentials()">
+          <span id="connect-icon">⚡</span> Test &amp; Connect
+        </button>
+        <span id="cred-summary" style="font-size:13px;color:var(--muted);"></span>
+      </div>
+    </div>
+
+    <!-- STEP 2: Projects -->
+    <div class="panel" id="panel-1">
+      <div class="panel-title">Select Teamwork projects</div>
+      <div class="panel-sub">Choose which projects to include in the migration.</div>
+      <div class="search-bar">
+        <input type="text" id="proj-search" placeholder="Filter projects…" oninput="renderProjects()" style="max-width:300px;" />
+        <button class="btn btn-ghost btn-sm" onclick="selectAllProjects(true)">Select all</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectAllProjects(false)">Clear</button>
+        <span id="proj-sel-count" style="font-size:13px;color:var(--muted);margin-left:auto;"></span>
+      </div>
+      <div class="project-list" id="project-list"><div class="list-empty">Loading…</div></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goTo(0)">← Back</button>
+        <button class="btn btn-primary" id="btn-proj-next" onclick="goTo(2)" disabled>Next: Users →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Users -->
+    <div class="panel" id="panel-2">
+      <div class="panel-title">Select users to migrate</div>
+      <div class="panel-sub">Users are matched to Asana by email address.</div>
+      <div id="user-load-status"></div>
+      <div class="user-grid" id="user-grid"></div>
+      <div id="user-match-info" style="margin-top:1rem;"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goTo(1)">← Back</button>
+        <button class="btn btn-primary" id="btn-users-next" onclick="goTo(3)" disabled>Next: Asana target →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Asana target -->
+    <div class="panel" id="panel-3">
+      <div class="panel-title">Configure Asana destination</div>
+      <div class="panel-sub">Choose where projects land in Asana and how to organise them.</div>
+      <div class="card">
+        <div class="card-title"><span class="badge badge-accent"></span>Portfolio hierarchy</div>
+        <div class="target-tabs">
+          <button class="tab-btn active" onclick="switchTab('create')"   id="tab-create">Create new portfolio</button>
+          <button class="tab-btn"        onclick="switchTab('existing')" id="tab-existing">Use existing portfolio</button>
+          <button class="tab-btn"        onclick="switchTab('flat')"     id="tab-flat">Flat (no portfolio)</button>
+        </div>
+
+        <!-- Create new portfolio -->
+        <div class="tab-content active" id="tc-create">
+          <div class="hier-builder">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:0.05em;text-transform:uppercase;font-weight:600;">Structure preview</div>
+            <div class="hier-row">
+              <div class="hier-label" style="color:#8b9cf4;">Portfolio</div>
+              <input type="text" id="new-portfolio-name" placeholder="Portfolio name…" style="max-width:280px;" />
+            </div>
+            <div class="hier-line"></div>
+            <div class="hier-row" style="padding-left:20px;">
+              <div class="hier-label" style="color:var(--success);">Projects</div>
+              <span style="font-size:13px;color:var(--muted);" id="proj-preview-label">selected projects</span>
+            </div>
+            <div class="hier-line" style="margin-left:60px;"></div>
+            <div class="hier-row" style="padding-left:40px;">
+              <div class="hier-label" style="color:var(--warning);">Sections</div>
+              <span style="font-size:13px;color:var(--muted);">Task lists → sections</span>
+            </div>
+            <div class="hier-line" style="margin-left:80px;"></div>
+            <div class="hier-row" style="padding-left:60px;">
+              <div class="hier-label" style="color:var(--tw);">Tasks</div>
+              <span style="font-size:13px;color:var(--muted);">Tasks + subtasks</span>
+            </div>
+          </div>
+          <div class="input-row">
+            <div class="field">
+              <label>Portfolio colour</label>
+              <select id="new-portfolio-color">
+                <option value="none">None</option>
+                <option value="light-blue" selected>Blue</option>
+                <option value="light-green">Green</option>
+                <option value="light-pink">Pink</option>
+                <option value="light-purple">Purple</option>
+                <option value="light-orange">Orange</option>
+                <option value="light-red">Red</option>
+                <option value="light-teal">Teal</option>
+                <option value="light-yellow">Yellow</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Description (optional)</label>
+              <input type="text" id="new-portfolio-desc" placeholder="e.g. Migrated from Teamwork" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Use existing portfolio -->
+        <div class="tab-content" id="tc-existing">
+          <div class="field">
+            <label>Portfolio GID</label>
+            <input class="mono" type="text" id="portfolio-gid" placeholder="Enter existing Asana portfolio GID" />
+          </div>
+          <div id="portfolio-status"></div>
+          <button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="validatePortfolio()">Validate GID</button>
+        </div>
+
+        <!-- Flat -->
+        <div class="tab-content" id="tc-flat">
+          <div class="status-row warning">
+            <span>⚠</span> Projects will be created directly in the workspace with no portfolio grouping.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="badge badge-accent"></span>Migration options</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-milestones"   checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate milestones
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-comments"     checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate comments
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-attachments"  checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate attachments
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-customfields" checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate custom fields
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-tags"          checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate tags
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-completion"    checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate completion status
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="opt-statusupdates" checked style="accent-color:var(--accent);width:15px;height:15px;" /> Migrate project status updates
+          </label>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goTo(2)">← Back</button>
+        <button class="btn btn-ghost" onclick="launchDryRun()" style="border-color:rgba(245,158,11,0.4);color:var(--warning);">
+          🔍 Dry run
+        </button>
+        <button class="btn btn-success" onclick="launchMigration()" style="font-size:15px;padding:12px 28px;">
+          ⚡ Start migration →
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 5: Migration -->
+    <div class="panel" id="panel-4">
+      <div class="panel-title">Migration</div>
+      <div class="panel-sub" id="mig-sub">Preparing migration…</div>
+
+      <div id="complete-card" style="display:none;" class="complete-card">
+        <div class="complete-icon">✅</div>
+        <div class="complete-title">Migration complete!</div>
+        <div class="complete-sub" id="complete-sub"></div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-card"><div class="stat-label">Projects</div><div class="stat-value" id="stat-projects" style="color:#8b9cf4;">0</div></div>
+        <div class="stat-card"><div class="stat-label">Tasks</div><div class="stat-value" id="stat-tasks" style="color:var(--success);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Comments</div><div class="stat-value" id="stat-comments" style="color:var(--warning);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Status updates</div><div class="stat-value" id="stat-statusupdates" style="color:var(--accent);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Errors</div><div class="stat-value" id="stat-errors" style="color:var(--danger);">0</div></div>
+      </div>
+
+      <div class="mig-progress-wrap">
+        <div class="mig-overall">
+          <div class="mig-overall-label" id="mig-stage-label">Initialising…</div>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+          <div class="progress-pct" id="progress-pct">0%</div>
+        </div>
+        <div class="proj-progress-list" id="proj-progress-list"></div>
+      </div>
+
+      <div class="card-title" style="margin-bottom:8px;"><span class="badge badge-accent"></span>Live log</div>
+      <div class="log-wrap" id="log-wrap"></div>
+
+      <!-- Dry run report (shown after dry run completes) -->
+      <div id="dry-run-report-wrap" style="display:none;margin-top:1.5rem;background:var(--surface);border:1px solid rgba(245,158,11,0.2);border-radius:var(--radius-lg);padding:1.5rem;"></div>
+
+      <div class="btn-row" style="margin-top:1.25rem;">
+        <button class="btn btn-ghost" id="btn-back-to-config" onclick="goTo(3)">← Back to config</button>
+        <button class="btn btn-danger btn-sm" id="btn-abort" onclick="abortMigration()" style="display:none;">■ Abort</button>
+        <button class="btn btn-ghost btn-sm" onclick="downloadLog()">⬇ Download log</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Load order matters: dependencies before dependents -->
+
+<script>
+// ═══ js/utils.js ═══
+// utils.js — pure helpers, no dependencies
+
+function parseDate(v) {
+  if (!v) return null;
+  v = String(v).trim();
+  if (/^\d{8}$/.test(v)) return `${v.slice(0,4)}-${v.slice(4,6)}-${v.slice(6,8)}`;
+  const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : null;
+}
+
+// Convert HTML to plain text, preserving links as "text (url)"
+function stripHtml(s) {
+  if (!s) return '';
+  return s
+    // Convert <a href="url">text</a> → text (url)
+    .replace(/<a\s[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>/gi, (_, url, text) => {
+      const t = text.replace(/<[^>]+>/g, '').trim();
+      // If link text and URL are the same, just show the URL once
+      if (t && t !== url && !url.includes(t)) return `${t} (${url})`;
+      return url;
+    })
+    // Convert <br> and </p> to newlines
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/li>/gi, '\n')
+    // Strip all remaining tags
+    .replace(/<[^>]+>/g, '')
+    // Decode common HTML entities
+    .replace(/&amp;/g,  '&')
+    .replace(/&lt;/g,   '<')
+    .replace(/&gt;/g,   '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g,  "'")
+    .replace(/&nbsp;/g, ' ')
+    // Collapse excess whitespace/newlines
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+function getTaskTags(twTask) {
+  const raw = twTask.tags || {};
+  if (Array.isArray(raw)) return raw;
+  return raw.tag || [];
+}
+
+function initials(firstName, lastName) {
+  return ((firstName || '')[0] || '') + ((lastName || '')[0] || '');
+}
+
+
+// ═══ js/state.js ═══
+// state.js — single source of truth for all app data
+// Loaded first so every other module can read/write S
+
+const S = {
+  // Credentials
+  twKey: '',
+  twDomain: '',
+  twBase: '',
+  asanaPat: '',
+  asanaWs: '',
+
+  // Connection status
+  twConnected: false,
+  asanaConnected: false,
+  twMe: null,
+  asanaMe: null,
+
+  // Data
+  projects: [],
+  selectedProjects: new Set(),
+  users: [],
+  selectedUsers: new Set(),
+  asanaUsers: [],
+  asanaByEmail: {},
+
+  // Step 4 options
+  currentTab: 'create',
+  portfolioGid: '',
+  newPortfolioName: '',
+  newPortfolioDesc: '',
+  newPortfolioColor: 'light-blue',
+  opts: {
+    milestones:    true,
+    comments:      true,
+    attachments:   true,
+    customfields:  true,
+    tags:          true,
+    completion:    true,   // migrate completed status on tasks/subtasks/milestones
+    statusUpdates: true,   // migrate project-level status updates
+  },
+
+  // Migration runtime
+  aborted: false,
+  logLines: [],
+  stats: { projects: 0, tasks: 0, comments: 0, errors: 0, statusUpdates: 0 },
+
+  // Dry run
+  dryRun: false,
+  dryRunReport: [],   // array of { type, name, parent, details }
+};
+
+
+// ═══ js/ui.js ═══
+// ui.js — shared UI helpers (log, progress bars, status banners, navigation)
+// Depends on: state.js, utils.js
+
+// ── Navigation ────────────────────────────────────────────
+function goTo(step) {
+  document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === step));
+  document.querySelectorAll('.step-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+  if (step === 1) renderProjects();
+  if (step === 2) loadUsers();
+  // step 4 (migration) is started explicitly via startMigration() / startDryRun()
+  // — do NOT auto-trigger anything here for step 4
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function unlockStep(s) {
+  const btn = document.getElementById(`snav-${s}`);
+  if (btn) btn.disabled = false;
+}
+
+// ── Status banners ────────────────────────────────────────
+function showStatus(id, type, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const icons = { success: '✓', error: '✗', loading: '⟳', warning: '⚠' };
+  el.innerHTML = `
+    <div class="status-row ${type}">
+      <span ${type === 'loading' ? 'class="spin"' : ''}>${icons[type] || ''}</span>
+      <span>${msg}</span>
+    </div>`;
+}
+
+// ── Live log ──────────────────────────────────────────────
+function log(type, msg) {
+  const wrap = document.getElementById('log-wrap');
+  if (!wrap) return;
+
+  const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+  const classes = {
+    info:    'log-info',
+    success: 'log-success',
+    warn:    'log-warn',
+    error:   'log-error',
+    muted:   'log-muted',
+    section: 'log-section',
+  };
+
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">${t}</span><span class="${classes[type] || 'log-info'}">${esc(msg)}</span>`;
+  wrap.appendChild(line);
+  wrap.scrollTop = wrap.scrollHeight;
+
+  S.logLines.push(`[${t}] ${msg}`);
+}
+
+// ── Migration progress ────────────────────────────────────
+function setStage(label, pct) {
+  const clampedPct = Math.min(100, Math.max(0, Math.round(pct)));
+  const labelEl = document.getElementById('mig-stage-label');
+  const fillEl  = document.getElementById('progress-fill');
+  const pctEl   = document.getElementById('progress-pct');
+  if (labelEl) labelEl.textContent       = label;
+  if (fillEl)  fillEl.style.width        = clampedPct + '%';
+  if (pctEl)   pctEl.textContent         = clampedPct + '%';
+}
+
+function setProjStatus(id, text, color) {
+  const el = document.getElementById('ppstatus-' + id);
+  if (el) { el.textContent = text; el.style.color = color; }
+}
+
+function setProjBar(id, pct) {
+  const el = document.getElementById('ppbar-' + id);
+  if (el) el.style.width = Math.min(100, Math.round(pct)) + '%';
+}
+
+function updateStats() {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set('stat-projects',      S.stats.projects);
+  set('stat-tasks',         S.stats.tasks);
+  set('stat-comments',      S.stats.comments);
+  set('stat-errors',        S.stats.errors);
+  set('stat-statusupdates', S.stats.statusUpdates || 0);
+}
+
+// ── Download log ──────────────────────────────────────────
+function downloadLog() {
+  const text = S.logLines.join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+  a.download = 'migration.log';
+  a.click();
+}
+
+
+// ═══ js/api.js ═══
+// api.js — all HTTP calls to Teamwork and Asana
+// Depends on: state.js, utils.js
+
+const RATE_DELAY_TW    = 250;  // ms between Teamwork calls
+const RATE_DELAY_ASANA = 150;  // ms between Asana calls
+const MAX_RETRIES      = 3;
+
+// ── Teamwork ──────────────────────────────────────────────
+async function twFetch(path) {
+  await sleep(RATE_DELAY_TW);
+  const url = `${S.twBase}${path}`;
+  let lastErr;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const r = await fetch(url, {
+        headers: {
+          'Authorization': 'Basic ' + btoa(S.twKey + ':x'),
+          'Content-Type':  'application/json',
+        },
+      });
+
+      if (r.status === 429) {
+        const wait = parseInt(r.headers.get('Retry-After') || '10', 10) * 1000;
+        await sleep(wait);
+        continue;
+      }
+
+      if (!r.ok) throw new Error(`TW ${r.status} ${r.statusText}`);
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      await sleep(500 * (attempt + 1));
+    }
+  }
+
+  throw lastErr || new Error(`TW fetch failed: ${path}`);
+}
+
+// ── Asana GET ─────────────────────────────────────────────
+async function asanaFetch(path) {
+  await sleep(RATE_DELAY_ASANA);
+  const url = `https://app.asana.com/api/1.0${path}`;
+  let lastErr;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const r = await fetch(url, {
+        headers: { 'Authorization': `Bearer ${S.asanaPat}` },
+      });
+
+      if (r.status === 429) {
+        const wait = parseInt(r.headers.get('Retry-After') || '10', 10) * 1000;
+        await sleep(wait);
+        continue;
+      }
+
+      if (!r.ok) {
+        const txt = await r.text();
+        throw new Error(`Asana ${r.status}: ${txt.slice(0, 120)}`);
+      }
+
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      await sleep(500 * (attempt + 1));
+    }
+  }
+
+  throw lastErr || new Error(`Asana fetch failed: ${path}`);
+}
+
+// ── Asana POST ────────────────────────────────────────────
+async function asanaPost(path, data) {
+  await sleep(RATE_DELAY_ASANA);
+  const url = `https://app.asana.com/api/1.0${path}`;
+  let lastErr;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const r = await fetch(url, {
+        method:  'POST',
+        headers: {
+          'Authorization': `Bearer ${S.asanaPat}`,
+          'Content-Type':  'application/json',
+        },
+        body: JSON.stringify({ data }),
+      });
+
+      if (r.status === 429) {
+        const wait = parseInt(r.headers.get('Retry-After') || '10', 10) * 1000;
+        await sleep(wait);
+        continue;
+      }
+
+      if (!r.ok) {
+        const txt = await r.text();
+        throw new Error(`Asana POST ${r.status}: ${txt.slice(0, 120)}`);
+      }
+
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      await sleep(500 * (attempt + 1));
+    }
+  }
+
+  throw lastErr || new Error(`Asana POST failed: ${path}`);
+}
+
+// ── Asana PUT ─────────────────────────────────────────────
+async function asanaPut(path, data) {
+  await sleep(RATE_DELAY_ASANA);
+  const url = `https://app.asana.com/api/1.0${path}`;
+
+  const r = await fetch(url, {
+    method:  'PUT',
+    headers: {
+      'Authorization': `Bearer ${S.asanaPat}`,
+      'Content-Type':  'application/json',
+    },
+    body: JSON.stringify({ data }),
+  });
+
+  if (!r.ok) {
+    const txt = await r.text();
+    throw new Error(`Asana PUT ${r.status}: ${txt.slice(0, 120)}`);
+  }
+
+  return await r.json();
+}
+
+// ── Asana multipart (attachments) ─────────────────────────
+async function asanaUploadAttachment(taskGid, filename, blob) {
+  const fd = new FormData();
+  fd.append('file', blob, filename);
+  fd.append('parent', taskGid);
+
+  const r = await fetch('https://app.asana.com/api/1.0/attachments', {
+    method:  'POST',
+    headers: { 'Authorization': `Bearer ${S.asanaPat}` },
+    body:    fd,
+  });
+
+  if (!r.ok) throw new Error(`Attachment upload failed: ${r.status}`);
+  return await r.json();
+}
+
+
+// ═══ js/registry.js ═══
+// registry.js — workspace-scoped caches for tags and custom fields
+// Prevents duplicate creates across projects in the same migration run
+// Depends on: state.js, api.js, ui.js
+
+// Valid Asana tag colors (different from project status colors)
+const ASANA_TAG_COLORS = [
+  'dark-blue','dark-brown','dark-green','dark-orange','dark-pink',
+  'dark-purple','dark-red','dark-teal','dark-warm-gray',
+  'light-blue','light-green','light-orange','light-pink','light-purple',
+  'light-red','light-teal','light-warm-gray','light-yellow','none'
+];
+
+// ── Tag registry ──────────────────────────────────────────
+const tagRegistry = {};
+
+async function loadWorkspaceTags() {
+  try {
+    const d = await asanaFetch(`/workspaces/${S.asanaWs}/tags?opt_fields=name,color&limit=100`);
+    (d.data || []).forEach(t => { tagRegistry[t.name.toLowerCase()] = t.gid; });
+    log('muted', `Tag registry: loaded ${Object.keys(tagRegistry).length} existing tag(s).`);
+  } catch (e) {
+    log('warn', `Could not load existing tags: ${e.message}`);
+  }
+}
+
+async function getOrCreateTag(name) {
+  const key = name.toLowerCase().trim();
+  if (!key) return null;
+
+  if (!tagRegistry[key]) {
+    try {
+      // Do NOT send color at all — avoids the color validation error entirely
+      // Tags will use Asana's default color
+      const t = await asanaPost('/tags', {
+        workspace: S.asanaWs,
+        name:      name.trim(),
+      });
+      tagRegistry[key] = t.data.gid;
+      log('muted', `  + Tag created: ${name}`);
+    } catch (e) {
+      log('warn', `  Tag create failed (${name}): ${e.message}`);
+      return null;
+    }
+  }
+
+  return tagRegistry[key];
+}
+
+// ── Custom field registry ─────────────────────────────────
+const cfRegistry = {};
+
+async function loadWorkspaceCFs() {
+  try {
+    const d = await asanaFetch(`/workspaces/${S.asanaWs}/custom_fields?opt_fields=name,resource_subtype&limit=100`);
+    (d.data || []).forEach(cf => { cfRegistry[cf.name.toLowerCase()] = cf.gid; });
+    log('muted', `CF registry: loaded ${Object.keys(cfRegistry).length} existing custom field(s).`);
+  } catch (e) {
+    log('warn', `Could not load existing custom fields: ${e.message}`);
+  }
+}
+
+async function getOrCreateCF(name, type = 'text') {
+  const key = name.toLowerCase().trim();
+  if (!key) return null;
+
+  if (!cfRegistry[key]) {
+    try {
+      const cf = await asanaPost('/custom_fields', {
+        workspace:        S.asanaWs,
+        name:             name.trim(),
+        resource_subtype: type,
+      });
+      cfRegistry[key] = cf.data.gid;
+      log('muted', `  + Custom field created: ${name} (${type})`);
+    } catch (e) {
+      log('warn', `  CF create failed (${name}): ${e.message}`);
+      return null;
+    }
+  }
+
+  return cfRegistry[key];
+}
+
+// ── Reset between runs ────────────────────────────────────
+function resetRegistries() {
+  Object.keys(tagRegistry).forEach(k => delete tagRegistry[k]);
+  Object.keys(cfRegistry).forEach(k => delete cfRegistry[k]);
+}
+
+
+// ═══ js/credentials.js ═══
+// credentials.js — step 1: test connections and load initial data
+// Depends on: state.js, api.js, ui.js
+
+async function testCredentials() {
+  const twKey    = document.getElementById('tw-key').value.trim();
+  const twDomain = document.getElementById('tw-domain').value.trim();
+  const asanaPat = document.getElementById('asana-pat').value.trim();
+  const asanaWs  = document.getElementById('asana-ws').value.trim();
+
+  if (!twKey || !twDomain || !asanaPat || !asanaWs) {
+    showStatus('tw-status', 'error', 'Please fill in all four fields.');
+    return;
+  }
+
+  // Persist to state
+  S.twKey    = twKey;
+  S.twDomain = twDomain;
+  S.asanaPat = asanaPat;
+  S.asanaWs  = asanaWs;
+
+  // Build base URL — accept full URL, custom domain, or bare subdomain
+  S.twBase = twDomain.startsWith('http')
+    ? twDomain.replace(/\/$/, '')
+    : twDomain.includes('.')
+      ? `https://${twDomain}`
+      : `https://${twDomain}.teamwork.com`;
+
+  const btn  = document.getElementById('btn-connect');
+  const icon = document.getElementById('connect-icon');
+  btn.disabled = true;
+  icon.textContent = '⟳';
+  icon.classList.add('spin');
+
+  // ── Test Teamwork ─────────────────────────────────────
+  showStatus('tw-status', 'loading', 'Connecting to Teamwork…');
+  try {
+    const r = await twFetch('/me.json');
+    S.twMe = r.person;
+    S.twConnected = true;
+    showStatus('tw-status', 'success',
+      `✓ Connected as ${S.twMe['first-name']} ${S.twMe['last-name']} (${S.twMe['email-address']})`);
+
+    const rp = await twFetch('/projects.json?pageSize=500');
+    S.projects = rp.projects || [];
+  } catch (e) {
+    showStatus('tw-status', 'error', `✗ Teamwork failed: ${e.message}`);
+    S.twConnected = false;
+  }
+
+  // ── Test Asana ────────────────────────────────────────
+  showStatus('asana-status', 'loading', 'Connecting to Asana…');
+  try {
+    const r = await asanaFetch('/users/me');
+    S.asanaMe = r.data;
+    S.asanaConnected = true;
+    showStatus('asana-status', 'success',
+      `✓ Connected as ${r.data.name} (${r.data.email})`);
+
+    // Verify workspace and load users
+    const ru = await asanaFetch(
+      `/workspaces/${asanaWs}/users?opt_fields=email,name&limit=100`
+    );
+    S.asanaUsers = ru.data || [];
+    S.asanaByEmail = {};
+    S.asanaUsers.forEach(u => {
+      if (u.email) S.asanaByEmail[u.email.toLowerCase()] = u.gid;
+    });
+  } catch (e) {
+    showStatus('asana-status', 'error', `✗ Asana failed: ${e.message}`);
+    S.asanaConnected = false;
+  }
+
+  btn.disabled = false;
+  icon.textContent = '⚡';
+  icon.classList.remove('spin');
+
+  if (S.twConnected && S.asanaConnected) {
+    document.getElementById('cred-summary').textContent =
+      `${S.projects.length} project(s) · ${S.asanaUsers.length} Asana user(s)`;
+    unlockStep(1);
+    goTo(1);
+  }
+}
+
+
+// ═══ js/projects.js ═══
+// projects.js — step 2: project list, selection, filtering
+// Depends on: state.js, ui.js, utils.js
+
+function renderProjects() {
+  const q    = (document.getElementById('proj-search')?.value || '').toLowerCase();
+  const list = document.getElementById('project-list');
+  const filtered = S.projects.filter(p => p.name.toLowerCase().includes(q));
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="list-empty">No projects match your filter.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(p => {
+    const sel = S.selectedProjects.has(String(p.id));
+    return `
+      <label class="project-row ${sel ? 'selected' : ''}" id="pr-${p.id}">
+        <input type="checkbox" ${sel ? 'checked' : ''}
+          onchange="toggleProject('${p.id}', this.checked)" />
+        <div class="proj-info">
+          <div class="proj-name">${esc(p.name)}</div>
+          ${p.company?.name ? `<div class="proj-meta">${esc(p.company.name)}</div>` : ''}
+        </div>
+        <div class="proj-id">${p.id}</div>
+      </label>`;
+  }).join('');
+
+  updateProjCount();
+}
+
+function toggleProject(id, checked) {
+  if (checked) S.selectedProjects.add(String(id));
+  else         S.selectedProjects.delete(String(id));
+
+  document.getElementById('pr-' + id)?.classList.toggle('selected', checked);
+  updateProjCount();
+  updateProjPreview();
+}
+
+function updateProjCount() {
+  const n = S.selectedProjects.size;
+  document.getElementById('proj-sel-count').textContent = `${n} selected`;
+  document.getElementById('btn-proj-next').disabled = n === 0;
+  if (n > 0) unlockStep(2);
+}
+
+function updateProjPreview() {
+  const names = S.projects
+    .filter(p => S.selectedProjects.has(String(p.id)))
+    .map(p => p.name)
+    .slice(0, 3);
+
+  const el = document.getElementById('proj-preview-label');
+  if (!el) return;
+  el.textContent = names.length
+    ? names.join(', ') + (S.selectedProjects.size > 3 ? ` +${S.selectedProjects.size - 3} more` : '')
+    : 'selected projects';
+}
+
+function selectAllProjects(val) {
+  const q = (document.getElementById('proj-search')?.value || '').toLowerCase();
+  S.projects
+    .filter(p => p.name.toLowerCase().includes(q))
+    .forEach(p => {
+      if (val) S.selectedProjects.add(String(p.id));
+      else     S.selectedProjects.delete(String(p.id));
+    });
+  renderProjects();
+}
+
+
+// ═══ js/users.js ═══
+// users.js — step 3: load users from selected projects, match to Asana
+// Depends on: state.js, api.js, ui.js, utils.js
+
+async function loadUsers() {
+  // Already loaded — just re-render
+  if (S.users.length > 0) { renderUsers(); return; }
+
+  showStatus('user-load-status', 'loading', 'Loading users from selected projects…');
+
+  const emailMap = new Map();
+
+  for (const pid of S.selectedProjects) {
+    try {
+      const d = await twFetch(`/projects/${pid}/people.json`);
+      (d.people || []).forEach(p => {
+        const email = (p['email-address'] || '').toLowerCase();
+        if (email && !emailMap.has(email)) emailMap.set(email, p);
+      });
+    } catch (e) {
+      // Non-fatal — skip projects we can't read people from
+    }
+  }
+
+  S.users = Array.from(emailMap.values());
+  S.selectedUsers = new Set(S.users.map(u => String(u.id)));
+
+  document.getElementById('user-load-status').innerHTML = '';
+
+  const matched   = S.users.filter(u => S.asanaByEmail[(u['email-address'] || '').toLowerCase()]).length;
+  const unmatched = S.users.length - matched;
+
+  document.getElementById('user-match-info').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <span class="pill pill-success">✓ ${matched} matched in Asana</span>
+      ${unmatched > 0
+        ? `<span class="pill pill-warn">⚠ ${unmatched} unmatched — will be left unassigned</span>`
+        : ''}
+    </div>`;
+
+  renderUsers();
+
+  if (S.users.length > 0) {
+    unlockStep(3);
+    document.getElementById('btn-users-next').disabled = false;
+  }
+}
+
+function renderUsers() {
+  const grid = document.getElementById('user-grid');
+
+  if (!S.users.length) {
+    grid.innerHTML = '<div style="color:var(--muted);font-size:14px;">No users found in selected projects.</div>';
+    return;
+  }
+
+  grid.innerHTML = S.users.map(u => {
+    const sel     = S.selectedUsers.has(String(u.id));
+    const email   = (u['email-address'] || '').toLowerCase();
+    const matched = !!S.asanaByEmail[email];
+    const ini     = initials(u['first-name'], u['last-name']);
+
+    return `
+      <div class="user-card ${sel ? 'selected' : ''}" onclick="toggleUser('${u.id}')">
+        <div class="avatar">${esc(ini.toUpperCase())}</div>
+        <div class="user-info">
+          <div class="user-name">${esc(u['first-name'])} ${esc(u['last-name'])}</div>
+          <div class="user-email">${esc(u['email-address'] || '')}</div>
+          <div style="margin-top:3px;">
+            <span class="pill ${matched ? 'pill-success' : 'pill-warn'}"
+              style="font-size:10px;padding:1px 6px;">
+              ${matched ? '✓ matched' : '⚠ no match'}
+            </span>
+          </div>
+        </div>
+        ${sel ? '<span style="color:var(--accent);">✓</span>' : ''}
+      </div>`;
+  }).join('');
+}
+
+function toggleUser(id) {
+  if (S.selectedUsers.has(String(id))) S.selectedUsers.delete(String(id));
+  else                                  S.selectedUsers.add(String(id));
+  renderUsers();
+}
+
+
+// ═══ js/target.js ═══
+// target.js — step 4: portfolio mode tabs and option toggles
+// Depends on: state.js, api.js, ui.js
+
+function switchTab(name) {
+  S.currentTab = name;
+  ['existing', 'create', 'flat'].forEach(t => {
+    document.getElementById(`tc-${t}`)?.classList.toggle('active', t === name);
+    document.getElementById(`tab-${t}`)?.classList.toggle('active', t === name);
+  });
+}
+
+async function validatePortfolio() {
+  const gid = document.getElementById('portfolio-gid').value.trim();
+  if (!gid) { showStatus('portfolio-status', 'warning', 'Enter a portfolio GID first.'); return; }
+
+  showStatus('portfolio-status', 'loading', 'Validating…');
+  try {
+    const d = await asanaFetch(`/portfolios/${gid}`);
+    showStatus('portfolio-status', 'success', `✓ Found: "${d.data.name}"`);
+  } catch (e) {
+    showStatus('portfolio-status', 'error', `✗ Not found or no access: ${e.message}`);
+  }
+}
+
+// Read current option values from the DOM into state before migration starts
+function readOptions() {
+  S.opts = {
+    milestones:    document.getElementById('opt-milestones').checked,
+    comments:      document.getElementById('opt-comments').checked,
+    attachments:   document.getElementById('opt-attachments').checked,
+    customfields:  document.getElementById('opt-customfields').checked,
+    tags:          document.getElementById('opt-tags').checked,
+    completion:    document.getElementById('opt-completion').checked,
+    statusUpdates: document.getElementById('opt-statusupdates').checked,
+  };
+
+  S.newPortfolioName  = document.getElementById('new-portfolio-name')?.value.trim()  || 'Migrated Projects';
+  S.newPortfolioDesc  = document.getElementById('new-portfolio-desc')?.value.trim()  || '';
+  S.newPortfolioColor = document.getElementById('new-portfolio-color')?.value         || 'light-blue';
+  S.portfolioGid      = document.getElementById('portfolio-gid')?.value.trim()        || '';
+}
+
+
+// ═══ js/dryrun.js ═══
+// dryrun.js — dry run mode: reads from Teamwork, writes nothing to Asana
+// Covers: tags (tasks/subtasks/milestones), completion status, status updates
+// Depends on: state.js, api.js, ui.js, utils.js, target.js, registry.js
+
+const DR_STATUS_MAP = {
+  'green':     'On Track',    'on_track':  'On Track',
+  'amber':     'At Risk',     'at_risk':   'At Risk',   'orange': 'At Risk',
+  'red':       'Off Track',   'off_track': 'Off Track', 'late':   'Late',
+  'blue':      'In Progress',
+};
+
+// ── Entry point ───────────────────────────────────────────
+async function startDryRun() {
+  S.dryRun = true;
+  S.aborted = false;
+  S.logLines = [];
+  S.dryRunReport = [];
+  S.stats = { projects: 0, tasks: 0, comments: 0, errors: 0, statusUpdates: 0 };
+
+  readOptions();
+
+  document.getElementById('complete-card').style.display = 'none';
+  document.getElementById('btn-abort').style.display = 'inline-flex';
+  document.getElementById('btn-back-to-config').disabled = true;
+  document.getElementById('dry-run-report-wrap').style.display = 'none';
+  document.getElementById('log-wrap').innerHTML = '';
+  document.getElementById('proj-progress-list').innerHTML = '';
+  updateStats();
+  unlockStep(4);
+
+  document.getElementById('mig-sub').innerHTML =
+    '<span style="color:var(--warning);font-weight:500;">🔍 Dry run — reading Teamwork only, nothing will be written to Asana</span>';
+
+  log('warn', '═══ DRY RUN MODE — no changes will be made to Asana ═══');
+  log('info', `Scanning ${S.selectedProjects.size} project(s)…`);
+  setStage('Scanning…', 0);
+
+  if (S.currentTab === 'create') {
+    drRecord('portfolio', S.newPortfolioName, null, { color: S.newPortfolioColor });
+    log('info', `Would create portfolio: "${S.newPortfolioName}" (${S.newPortfolioColor})`);
+  } else if (S.currentTab === 'existing') {
+    log('info', `Would add to existing portfolio: ${S.portfolioGid}`);
+  } else {
+    log('info', 'Flat mode — no portfolio would be created.');
+  }
+
+  const projectObjects = S.projects.filter(p => S.selectedProjects.has(String(p.id)));
+
+  document.getElementById('proj-progress-list').innerHTML = projectObjects.map(p => `
+    <div class="proj-prog-row" id="pprow-${p.id}">
+      <div class="proj-prog-name">${esc(p.name)}</div>
+      <div class="proj-prog-bar-bg"><div class="proj-prog-bar-fill" id="ppbar-${p.id}" style="width:0%"></div></div>
+      <div class="proj-prog-status" id="ppstatus-${p.id}" style="color:var(--muted);">waiting</div>
+    </div>`).join('');
+
+  for (let pi = 0; pi < projectObjects.length; pi++) {
+    if (S.aborted) break;
+    const twProj = projectObjects[pi];
+    setProjStatus(twProj.id, 'scanning…', 'var(--warning)');
+    setStage(`Scanning ${pi + 1}/${projectObjects.length}: ${twProj.name}`,
+      Math.round((pi / projectObjects.length) * 100));
+    log('section', `▸ Project: ${twProj.name} (id=${twProj.id})`);
+
+    await dryRunProject(twProj);
+
+    setProjStatus(twProj.id, 'scanned ✓', 'var(--success)');
+    setProjBar(twProj.id, 100);
+    S.stats.projects++;
+    updateStats();
+  }
+
+  setStage('Scan complete', 100);
+  document.getElementById('btn-abort').style.display = 'none';
+  document.getElementById('btn-back-to-config').disabled = false;
+
+  renderDryRunReport();
+
+  const card = document.getElementById('complete-card');
+  card.style.display = 'block';
+  card.style.background = 'rgba(245,158,11,0.06)';
+  card.style.borderColor = 'rgba(245,158,11,0.2)';
+  document.getElementById('complete-icon').textContent = '🔍';
+  document.getElementById('complete-title').textContent = 'Dry run complete';
+  document.getElementById('complete-title').style.color = 'var(--warning)';
+  document.getElementById('complete-sub').textContent =
+    `Would migrate ${S.stats.projects} project(s), ~${S.stats.tasks} task(s), ` +
+    `~${S.stats.comments} comment(s), ~${S.stats.statusUpdates} status update(s). ` +
+    `${S.stats.errors} issue(s) detected.`;
+
+  log('warn', '═══ Dry run complete. Review the report, then run the real migration. ═══');
+  S.dryRun = false;
+}
+
+// ── Record a would-be write ───────────────────────────────
+function drRecord(type, name, parent, details = {}) {
+  S.dryRunReport.push({ type, name, parent, details });
+}
+
+// ── Project dry scan ──────────────────────────────────────
+async function dryRunProject(twProj) {
+  const portfolioName = S.currentTab === 'create' ? S.newPortfolioName : (S.portfolioGid || 'existing');
+  drRecord('project', twProj.name, portfolioName, { twId: twProj.id });
+  log('info', `  Would create project: "${twProj.name}"`);
+
+  // User map
+  const userMap = {};
+  const unmatchedUsers = [];
+  try {
+    const d = await twFetch(`/projects/${twProj.id}/people.json`);
+    (d.people || []).forEach(p => {
+      const email = (p['email-address'] || '').toLowerCase();
+      const agid  = S.asanaByEmail[email];
+      if (agid) userMap[String(p.id)] = agid;
+      else unmatchedUsers.push(`${p['first-name']} ${p['last-name']} (${email})`);
+    });
+  } catch (e) {}
+
+  if (unmatchedUsers.length) {
+    log('warn', `  Unmatched users (will be unassigned): ${unmatchedUsers.join(', ')}`);
+  }
+
+  // Task lists
+  let taskLists = [];
+  try {
+    const d = await twFetch(`/projects/${twProj.id}/tasklists.json`);
+    taskLists = d.tasklists || [];
+  } catch (e) {
+    log('warn', `  Could not fetch task lists: ${e.message}`);
+  }
+
+  for (let si = 0; si < taskLists.length; si++) {
+    if (S.aborted) return;
+    const tl = taskLists[si];
+    drRecord('section', tl.name, twProj.name, {});
+    log('info', `    Section: "${tl.name}"`);
+
+    let tasks = [];
+    try {
+      const d = await twFetch(`/tasklists/${tl.id}/tasks.json?nestSubTasks=yes`);
+      tasks = d['todo-items'] || [];
+    } catch (e) {}
+
+    for (const twTask of tasks) {
+      if (S.aborted) return;
+      await dryRunTask(twTask, twProj.name, tl.name, userMap, 0);
+    }
+
+    setProjBar(twProj.id, Math.round(((si + 1) / Math.max(taskLists.length, 1)) * 80));
+  }
+
+  // Milestones
+  if (S.opts.milestones) {
+    await dryRunMilestones(twProj);
+  }
+
+  // Status updates
+  if (S.opts.statusUpdates) {
+    await dryRunStatusUpdates(twProj);
+  }
+}
+
+// ── Task dry scan ─────────────────────────────────────────
+async function dryRunTask(twTask, projectName, sectionName, userMap, depth) {
+  const name        = twTask.content || 'Untitled Task';
+  const dueOn       = parseDate(twTask['due-date'] || twTask.dueDate);
+  const completed   = S.opts.completion ? (twTask.completed || false) : false;
+  const completedOn = S.opts.completion ? parseDate(twTask['completed-on'] || twTask.completedOn) : null;
+  const assigneeGid = userMap[String(twTask['responsible-party-id'] || '')];
+  const indent      = '  '.repeat(depth + 3);
+
+  drRecord(depth === 0 ? 'task' : 'subtask', name, sectionName, {
+    dueOn, completed, completedOn,
+    assignee: assigneeGid ? 'matched' : 'unassigned',
+  });
+
+  S.stats.tasks++;
+  updateStats();
+
+  const completedBadge = completed ? ' ✅' : '';
+  const duePart        = dueOn ? ` (due ${dueOn})` : '';
+  const assignPart     = !assigneeGid ? ' ⚠ unassigned' : '';
+  log('info', `${indent}${depth > 0 ? '↳ ' : ''}Task: "${name}"${completedBadge}${duePart}${assignPart}`);
+
+  if (completed && completedOn) {
+    log('muted', `${indent}  Completed on: ${completedOn}`);
+  }
+
+  // Tags on tasks AND subtasks
+  if (S.opts.tags) {
+    const tags = getTaskTags(twTask);
+    if (tags.length) {
+      log('muted', `${indent}  Tags: ${tags.map(t => t.name).filter(Boolean).join(', ')}`);
+    }
+  }
+
+  // Custom fields
+  if (S.opts.customfields) {
+    try {
+      const d = await twFetch(`/tasks/${twTask.id}/customfields.json`);
+      const fields = (d.customFields || d.customfields || []).filter(f => f.value || f.customFieldValue);
+      if (fields.length) {
+        log('muted', `${indent}  Custom fields: ${fields.map(f =>
+          `${f.name || f.customFieldName}="${f.value || f.customFieldValue}"`).join(', ')}`);
+      }
+    } catch (e) {}
+  }
+
+  // Comments count
+  if (S.opts.comments) {
+    try {
+      const d = await twFetch(`/tasks/${twTask.id}/comments.json`);
+      const count = (d.comments || []).length;
+      if (count) {
+        S.stats.comments += count;
+        updateStats();
+        log('muted', `${indent}  ${count} comment(s)`);
+      }
+    } catch (e) {}
+  }
+
+  // Attachments count
+  if (S.opts.attachments) {
+    try {
+      const d = await twFetch(`/tasks/${twTask.id}/files.json`);
+      const files = d.files || [];
+      if (files.length) {
+        log('muted', `${indent}  ${files.length} attachment(s): ${files.map(f => f.name).join(', ')}`);
+      }
+    } catch (e) {}
+  }
+
+  // Subtasks (recursive)
+  const subs = (twTask.subTasks || {})['todo-items'] || [];
+  for (const sub of subs) {
+    if (S.aborted) return;
+    await dryRunTask(sub, projectName, sectionName, userMap, depth + 1);
+  }
+}
+
+// ── Milestones dry scan ───────────────────────────────────
+async function dryRunMilestones(twProj) {
+  try {
+    const d = await twFetch(`/projects/${twProj.id}/milestones.json`);
+    const milestones = d.milestones || [];
+    if (!milestones.length) return;
+
+    drRecord('section', 'Milestones', twProj.name, { auto: true });
+    log('info', `    Section: "Milestones" (auto-created)`);
+
+    for (const ms of milestones) {
+      const completed   = S.opts.completion ? (ms.completed || false) : false;
+      const completedOn = S.opts.completion ? parseDate(ms['completed-on'] || ms.completedOn) : null;
+      const dueOn       = parseDate(ms.deadline || ms['due-date']);
+
+      drRecord('milestone', ms.title || 'Milestone', twProj.name, {
+        dueOn, completed, completedOn,
+      });
+
+      S.stats.tasks++;
+      updateStats();
+
+      const badge      = completed ? ' ✅' : '';
+      const duePart    = dueOn ? ` (due ${dueOn})` : '';
+      log('info', `      Milestone: "${ms.title}"${badge}${duePart}`);
+
+      // Tags on milestones
+      if (S.opts.tags) {
+        const msTags = ms.tags
+          ? (Array.isArray(ms.tags) ? ms.tags : ms.tags.tag || [])
+          : [];
+        const tagNames = msTags.map(t => t.name).filter(Boolean);
+        if (tagNames.length) log('muted', `        Tags: ${tagNames.join(', ')}`);
+      }
+    }
+  } catch (e) {}
+}
+
+// ── Status updates dry scan ───────────────────────────────
+async function dryRunStatusUpdates(twProj) {
+  try {
+    // Current health
+    const health    = twProj.status || twProj['sub-status'] || twProj.health || '';
+    const healthKey = health.toLowerCase().replace(/\s+/g, '_');
+    const mapped    = DR_STATUS_MAP[healthKey] || DR_STATUS_MAP[health.toLowerCase()];
+
+    if (mapped) {
+      drRecord('status', mapped, twProj.name, { color: healthKey, current: true });
+      S.stats.statusUpdates++;
+      updateStats();
+      log('success', `  Current project status: ${mapped}`);
+    }
+
+    // Status history
+    const d = await twFetch(`/projects/${twProj.id}/activity.json?eventType=STATUS_CHANGED&pageSize=50`);
+    const activities = d.activities || d.activity || [];
+
+    let historyCount = 0;
+    for (const act of activities) {
+      const rawStatus = (act['new-value'] || act.newValue || act.details || '').toLowerCase();
+      const actMapped = DR_STATUS_MAP[rawStatus.replace(/\s+/g, '_')] || DR_STATUS_MAP[rawStatus];
+      if (!actMapped) continue;
+
+      const author  = act['author-fullname'] || act.author || 'Unknown';
+      const dateStr = parseDate(act['datetime'] || act.date) || '';
+      drRecord('status', actMapped, twProj.name, { author, date: dateStr });
+      S.stats.statusUpdates++;
+      historyCount++;
+      updateStats();
+    }
+
+    if (historyCount > 0) {
+      log('muted', `  ${historyCount} historical status update(s) found`);
+    }
+
+  } catch (e) {
+    log('muted', `  Status updates not available for "${twProj.name}"`);
+  }
+}
+
+// ── Render report ─────────────────────────────────────────
+function renderDryRunReport() {
+  const wrap = document.getElementById('dry-run-report-wrap');
+  if (!wrap) return;
+
+  // Group records by project
+  const byProject = {};
+  S.dryRunReport.forEach(item => {
+    if (item.type === 'portfolio') return;
+    const proj = item.type === 'project' ? item.name : item.parent;
+    if (!byProject[proj]) byProject[proj] = { sections: [], tasks: 0, subtasks: 0, milestones: 0, statusUpdates: 0, completedTasks: 0 };
+    if (item.type === 'section') byProject[proj].sections.push(item.name);
+    if (item.type === 'task')    { byProject[proj].tasks++;    if (item.details.completed) byProject[proj].completedTasks++; }
+    if (item.type === 'subtask') byProject[proj].subtasks++;
+    if (item.type === 'milestone') byProject[proj].milestones++;
+    if (item.type === 'status')    byProject[proj].statusUpdates++;
+  });
+
+  const portfolioItem = S.dryRunReport.find(r => r.type === 'portfolio');
+  const portfolioHtml = portfolioItem ? `
+    <div style="margin-bottom:1.25rem;">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;margin-bottom:8px;">Portfolio</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:18px;">📁</span>
+        <span style="font-weight:500;">${esc(portfolioItem.name)}</span>
+        <span class="pill pill-accent" style="font-size:11px;">${S.currentTab === 'create' ? 'will be created' : 'existing'}</span>
+      </div>
+    </div>` : '';
+
+  const projectsHtml = Object.entries(byProject)
+    .filter(([name]) => S.dryRunReport.find(r => r.type === 'project' && r.name === name))
+    .map(([name, data]) => {
+      const uniqueSections = [...new Set(data.sections)];
+      const shownSections  = uniqueSections.slice(0, 4);
+      const moreSections   = uniqueSections.length > 4 ? ` +${uniqueSections.length - 4} more` : '';
+      return `
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span style="font-size:15px;">📋</span>
+            <span style="font-weight:500;font-size:14px;">${esc(name)}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="pill pill-accent">${uniqueSections.length} section${uniqueSections.length !== 1 ? 's' : ''}</span>
+            <span class="pill pill-success">${data.tasks} task${data.tasks !== 1 ? 's' : ''}${data.completedTasks > 0 ? ` (${data.completedTasks} ✅)` : ''}</span>
+            ${data.subtasks > 0    ? `<span class="pill pill-accent">${data.subtasks} subtask${data.subtasks !== 1 ? 's' : ''}</span>` : ''}
+            ${data.milestones > 0  ? `<span class="pill pill-warn">${data.milestones} milestone${data.milestones !== 1 ? 's' : ''}</span>` : ''}
+            ${data.statusUpdates > 0 ? `<span class="pill pill-success">${data.statusUpdates} status update${data.statusUpdates !== 1 ? 's' : ''}</span>` : ''}
+          </div>
+          ${shownSections.length ? `
+            <div style="font-size:12px;color:var(--muted);">
+              Sections: ${shownSections.map(s =>
+                `<code style="background:var(--surface);padding:1px 5px;border-radius:4px;font-family:var(--font-mono);font-size:11px;">${esc(s)}</code>`
+              ).join(' ')}${moreSections}
+            </div>` : ''}
+        </div>`;
+    }).join('');
+
+  // Issues summary
+  const warnings = S.logLines.filter(l => l.includes('⚠') || l.toLowerCase().includes('warn') || l.toLowerCase().includes('unmatched'));
+  const issuesHtml = warnings.length ? `
+    <div style="margin-top:1rem;">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;margin-bottom:8px;">
+        ⚠ ${warnings.length} warning${warnings.length !== 1 ? 's' : ''} detected
+      </div>
+      <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--warning);font-family:var(--font-mono);line-height:1.9;max-height:160px;overflow-y:auto;">
+        ${warnings.slice(0, 20).map(w => esc(w.replace(/^\[.*?\]\s*/, ''))).join('<br>')}
+      </div>
+    </div>` : '';
+
+  wrap.innerHTML = `
+    <div class="card-title" style="margin-bottom:1rem;">
+      <span class="badge" style="background:var(--warning);"></span>
+      Dry run report — what would be created
+      <button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="downloadDryRunReport()">⬇ Export JSON</button>
+    </div>
+    ${portfolioHtml}
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;margin-bottom:8px;">
+      Projects (${Object.keys(byProject).length})
+    </div>
+    ${projectsHtml || '<div style="color:var(--muted);font-size:14px;">No projects found.</div>'}
+    ${issuesHtml}
+  `;
+
+  wrap.style.display = 'block';
+}
+
+// ── Export report as JSON ─────────────────────────────────
+function downloadDryRunReport() {
+  const out = {
+    generatedAt:   new Date().toISOString(),
+    mode:          'dry_run',
+    portfolioMode: S.currentTab,
+    portfolioName: S.currentTab === 'create' ? S.newPortfolioName : S.portfolioGid,
+    options:       { ...S.opts },
+    stats:         { ...S.stats },
+    items:         S.dryRunReport,
+    warnings:      S.logLines.filter(l => l.includes('⚠') || l.toLowerCase().includes('warn')),
+  };
+  const a = document.createElement('a');
+  a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(out, null, 2));
+  a.download = `dryrun-report-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+}
+
+
+// ═══ js/migration.js ═══
+// migration.js — step 5: full migration orchestrator
+// Depends on: state.js, api.js, registry.js, ui.js, utils.js, target.js
+
+// Dynamically add new stage options to the Stage CF as they are encountered
+async function getOrCreateStageOption(stageName, workflowCF) {
+  if (!workflowCF || !workflowCF.stageCfGid) return null;
+  if (workflowCF.stageEnumMap[stageName]) return workflowCF.stageEnumMap[stageName];
+  try {
+    const opt = await asanaPost(`/custom_fields/${workflowCF.stageCfGid}/enum_options`, {
+      name: stageName, enabled: true, color: 'none',
+    });
+    workflowCF.stageEnumMap[stageName] = opt.data.gid;
+    log('muted', `    + Stage option added: ${stageName}`);
+    return opt.data.gid;
+  } catch (e) {
+    log('warn', `    Stage option "${stageName}" failed: ${e.message}`);
+    return null;
+  }
+}
+const TW_TASK_STATUS_MAP = {
+  // Teamwork internal values → your workflow labels
+  'new':               'New',
+  'ready_to_work':     'Ready to Work',
+  'readytowork':       'Ready to Work',
+  'ready-to-work':     'Ready to Work',
+  'open_questions':    'Open Questions',
+  'openquestions':     'Open Questions',
+  'open-questions':    'Open Questions',
+  'in_progress':       'In Progress',
+  'inprogress':        'In Progress',
+  'in-progress':       'In Progress',
+  'internal_review':   'Internal Review',
+  'internalreview':    'Internal Review',
+  'internal-review':   'Internal Review',
+  'live_qa':           'Live QA',
+  'liveqa':            'Live QA',
+  'live-qa':           'Live QA',
+  'traffic_to_buyers': 'Traffic to Buyers',
+  'traffictobuyers':   'Traffic to Buyers',
+  'traffic-to-buyers': 'Traffic to Buyers',
+  'ready_to_launch':   'Ready to Launch',
+  'readytolaunch':     'Ready to Launch',
+  'ready-to-launch':   'Ready to Launch',
+  'completed':         'Completed',
+  'complete':          'Completed',
+  'on_hold':           'On Hold',
+  'onhold':            'On Hold',
+  'on-hold':           'On Hold',
+  'hold':              'On Hold',
+  // Generic Teamwork defaults
+  'active':            'In Progress',
+  'reopened':          'Open Questions',
+};
+
+// Workflow status options to create in Asana
+const WORKFLOW_STATUS_OPTIONS = [
+  'New', 'Ready to Work', 'Open Questions', 'In Progress',
+  'Internal Review', 'Live QA', 'Traffic to Buyers',
+  'Ready to Launch', 'Completed', 'On Hold',
+];
+
+// Use a distinct name so we never collide with Asana's locked system "Status" field
+const WORKFLOW_CF_NAME = 'Workflow Status';
+
+// ── Helpers ───────────────────────────────────────────────
+
+// Fetch all workspace custom fields once and cache them
+let _workspaceCFCache = null;
+async function getWorkspaceCFs() {
+  if (_workspaceCFCache) return _workspaceCFCache;
+  try {
+    let all = [];
+    let offset = null;
+    do {
+      const url = `/workspaces/${S.asanaWs}/custom_fields?opt_fields=name,resource_subtype,enum_options&limit=100`
+        + (offset ? `&offset=${offset}` : '');
+      const page = await asanaFetch(url);
+      all = all.concat(page.data || []);
+      offset = page.next_page && page.next_page.offset;
+    } while (offset);
+    _workspaceCFCache = all;
+    return all;
+  } catch (e) {
+    log('warn', `  Could not fetch workspace CFs: ${e.message}`);
+    return [];
+  }
+}
+
+// Find an existing enum CF by name, or create it. Returns { cfGid, enumMap }.
+async function findOrCreateEnumCF(name, options, colors) {
+  const allCFs = await getWorkspaceCFs();
+  const existing = allCFs.find(cf => cf.name === name && cf.resource_subtype === 'enum');
+
+  if (existing) {
+    const enumMap = {};
+    (existing.enum_options || []).forEach(o => { enumMap[o.name] = o.gid; });
+    log('muted', `  ✓ Found existing CF: "${name}" (${existing.gid})`);
+    return { cfGid: existing.gid, enumMap };
+  }
+
+  // Not found — create it
+  try {
+    const cf = await asanaPost('/custom_fields', {
+      workspace:        S.asanaWs,
+      name,
+      resource_subtype: 'enum',
+      enum_options:     (options || []).map((optName, i) => ({
+        name: optName, enabled: true, color: (colors && colors[i]) || 'none',
+      })),
+    });
+    const enumMap = {};
+    (cf.data.enum_options || []).forEach(o => { enumMap[o.name] = o.gid; });
+    log('muted', `  ✓ Created CF: "${name}"`);
+    // Invalidate cache so next call sees the new field
+    _workspaceCFCache = null;
+    return { cfGid: cf.data.gid, enumMap };
+  } catch (e) {
+    if (e.message && e.message.includes('duplicate_name')) {
+      // Race condition — invalidate cache and search again
+      _workspaceCFCache = null;
+      const allCFs2 = await getWorkspaceCFs();
+      const found2  = allCFs2.find(cf => cf.name === name && cf.resource_subtype === 'enum');
+      if (found2) {
+        const enumMap = {};
+        (found2.enum_options || []).forEach(o => { enumMap[o.name] = o.gid; });
+        log('muted', `  ✓ Found "${name}" on retry (${found2.gid})`);
+        return { cfGid: found2.gid, enumMap };
+      }
+    }
+    log('warn', `  Could not create CF "${name}": ${e.message}`);
+    return null;
+  }
+}
+
+// Attach a CF to a project (ignore if already attached)
+async function attachCFToProject(cfGid, projectGid) {
+  try {
+    await asanaPost(`/projects/${projectGid}/addCustomFieldSetting`, {
+      custom_field: cfGid, is_important: true,
+    });
+  } catch (e) { /* already attached — fine */ }
+}
+
+// Per-WORKSPACE singleton — created once per migration run
+let workflowCFSingleton = null;
+
+async function ensureWorkflowStatusCF(projectGid) {
+  const ENUM_COLORS      = ['cool-gray','blue','yellow','blue-green','purple','green','orange','aqua','green','red'];
+  const PRIORITY_OPTIONS = ['High', 'Medium', 'Low'];
+  const PRIORITY_COLORS  = ['red', 'orange', 'blue'];
+
+  // ── Already resolved — just attach to this new project ──
+  if (workflowCFSingleton) {
+    for (const cfGid of [
+      workflowCFSingleton.cfGid,
+      workflowCFSingleton.priorityCfGid,
+      workflowCFSingleton.stageCfGid,
+    ].filter(Boolean)) {
+      await attachCFToProject(cfGid, projectGid);
+    }
+    return workflowCFSingleton;
+  }
+
+  // ── First project of this run — find or create all three CFs ──
+  log('info', '  Setting up custom fields (Workflow Status, Priority, Stage)…');
+
+  // 1. Workflow Status
+  const wfResult = await findOrCreateEnumCF(
+    WORKFLOW_CF_NAME, WORKFLOW_STATUS_OPTIONS, ENUM_COLORS
+  );
+  if (!wfResult) {
+    log('warn', '  Workflow Status CF unavailable — status will not be migrated');
+  }
+
+  // 2. Priority — only if not already in workspace
+  const priResult = await findOrCreateEnumCF('Priority', PRIORITY_OPTIONS, PRIORITY_COLORS);
+  if (!priResult) {
+    log('warn', '  Priority CF unavailable — priority will not be migrated');
+  }
+
+  // 3. Stage — start with no options; they are added dynamically as new stages appear
+  const stageResult = await findOrCreateEnumCF('Stage', [], []);
+  if (!stageResult) {
+    log('warn', '  Stage CF unavailable — stage will not be migrated');
+  }
+
+  // Cache singleton
+  workflowCFSingleton = {
+    cfGid:          wfResult   ? wfResult.cfGid        : null,
+    enumMap:        wfResult   ? wfResult.enumMap       : {},
+    priorityCfGid:  priResult  ? priResult.cfGid        : null,
+    priorityEnumMap:priResult  ? priResult.enumMap      : {},
+    stageCfGid:     stageResult ? stageResult.cfGid     : null,
+    stageEnumMap:   stageResult ? stageResult.enumMap   : {},
+  };
+
+  // Attach all three to the first project
+  for (const cfGid of [
+    workflowCFSingleton.cfGid,
+    workflowCFSingleton.priorityCfGid,
+    workflowCFSingleton.stageCfGid,
+  ].filter(Boolean)) {
+    await attachCFToProject(cfGid, projectGid);
+  }
+
+  return workflowCFSingleton;
+}
+
+// Asana project_statuses accept ONLY: green, yellow, red, blue
+const TW_STATUS_MAP = {
+  // Health colors
+  'green':       { color: 'green',  text: 'On Track'    },
+  'on_track':    { color: 'green',  text: 'On Track'    },
+  'ontrack':     { color: 'green',  text: 'On Track'    },
+  'amber':       { color: 'yellow', text: 'At Risk'     },
+  'at_risk':     { color: 'yellow', text: 'At Risk'     },
+  'atrisk':      { color: 'yellow', text: 'At Risk'     },
+  'orange':      { color: 'yellow', text: 'At Risk'     },
+  'yellow':      { color: 'yellow', text: 'At Risk'     },
+  'red':         { color: 'red',    text: 'Off Track'   },
+  'off_track':   { color: 'red',    text: 'Off Track'   },
+  'offtrack':    { color: 'red',    text: 'Off Track'   },
+  'late':        { color: 'red',    text: 'Late'        },
+  'blue':        { color: 'blue',   text: 'In Progress' },
+  'inprogress':  { color: 'blue',   text: 'In Progress' },
+  'in_progress': { color: 'blue',   text: 'In Progress' },
+  // Project state values Teamwork returns (map to sensible Asana colors)
+  'active':      { color: 'green',  text: 'Active'      },
+  'current':     { color: 'green',  text: 'Active'      },
+  'started':     { color: 'blue',   text: 'In Progress' },
+  'paused':      { color: 'yellow', text: 'On Hold'     },
+  'hold':        { color: 'yellow', text: 'On Hold'     },
+  'on_hold':     { color: 'yellow', text: 'On Hold'     },
+  'onhold':      { color: 'yellow', text: 'On Hold'     },
+  'completed':   { color: 'green',  text: 'Completed'   },
+  'finished':    { color: 'green',  text: 'Completed'   },
+  'archived':    { color: 'blue',   text: 'Archived'    },
+  'deleted':     { color: 'red',    text: 'Deleted'     },
+};
+
+// Project status only accepts green/yellow/red/blue
+function safeStatusColor(c) {
+  return ['green','yellow','red','blue'].includes(c) ? c : 'blue';
+}
+
+// ── Entry point ───────────────────────────────────────────
+async function startMigration() {
+  S.aborted = false;
+  S.logLines = [];
+  S.stats = { projects: 0, tasks: 0, comments: 0, errors: 0, statusUpdates: 0 };
+  resetRegistries();
+  workflowCFSingleton   = null;
+  _workspaceCFCache     = null;
+  window._pendingDeps      = [];   // dependency queue
+  window._taskGidRegistry  = {};   // TW task id → Asana task GID
+  readOptions();
+
+  document.getElementById('complete-card').style.display = 'none';
+  document.getElementById('btn-abort').style.display = 'inline-flex';
+  document.getElementById('btn-back-to-config').disabled = true;
+  document.getElementById('log-wrap').innerHTML = '';
+  document.getElementById('proj-progress-list').innerHTML = '';
+  updateStats();
+  unlockStep(4);
+  document.getElementById('mig-sub').textContent = 'Preparing migration…';
+
+  log('info', `Starting migration of ${S.selectedProjects.size} project(s)…`);
+  setStage('Preparing…', 0);
+
+  await loadWorkspaceTags();
+  await loadWorkspaceCFs();
+
+  // Portfolio
+  let portfolioGid = null;
+  if (S.currentTab === 'create') {
+    log('info', `Creating portfolio "${S.newPortfolioName}"…`);
+    try {
+      const p = await asanaPost('/portfolios', {
+        workspace: S.asanaWs, name: S.newPortfolioName,
+        color: S.newPortfolioColor, public: false,
+      });
+      portfolioGid = p.data.gid;
+      log('success', `Portfolio created: ${S.newPortfolioName}`);
+    } catch (e) {
+      log('error', `Portfolio failed: ${e.message}`);
+      S.stats.errors++;
+    }
+  } else if (S.currentTab === 'existing') {
+    portfolioGid = S.portfolioGid;
+    log('info', `Using existing portfolio: ${portfolioGid}`);
+  } else {
+    log('info', 'Flat mode — no portfolio.');
+  }
+
+  const projectObjects = S.projects.filter(p => S.selectedProjects.has(String(p.id)));
+
+  document.getElementById('proj-progress-list').innerHTML = projectObjects.map(p => `
+    <div class="proj-prog-row" id="pprow-${p.id}">
+      <div class="proj-prog-name">${esc(p.name)}</div>
+      <div class="proj-prog-bar-bg"><div class="proj-prog-bar-fill" id="ppbar-${p.id}" style="width:0%"></div></div>
+      <div class="proj-prog-status" id="ppstatus-${p.id}" style="color:var(--muted);">waiting</div>
+    </div>`).join('');
+
+  for (let pi = 0; pi < projectObjects.length; pi++) {
+    if (S.aborted) break;
+    const twProj = projectObjects[pi];
+    setProjStatus(twProj.id, 'migrating…', 'var(--accent)');
+    setStage(`Project ${pi+1}/${projectObjects.length}: ${twProj.name}`,
+      Math.round((pi / projectObjects.length) * 100));
+    log('section', `▸ Project: ${twProj.name} (id=${twProj.id})`);
+    await migrateProject(twProj, portfolioGid);
+    setProjStatus(twProj.id, 'done ✓', 'var(--success)');
+    setProjBar(twProj.id, 100);
+    S.stats.projects++;
+    updateStats();
+  }
+
+  setStage('Complete', 100);
+  document.getElementById('btn-abort').style.display = 'none';
+  document.getElementById('btn-back-to-config').disabled = false;
+  document.getElementById('complete-card').style.display = 'block';
+  document.getElementById('mig-sub').textContent = S.aborted ? 'Migration aborted.' : 'All done!';
+  document.getElementById('complete-sub').textContent =
+    `Migrated ${S.stats.projects} project(s), ${S.stats.tasks} task(s), ` +
+    `${S.stats.comments} comment(s), ${S.stats.statusUpdates} status update(s). ` +
+    `${S.stats.errors} error(s).`;
+  log('success', `Done. ${S.stats.tasks} tasks, ${S.stats.comments} comments, ${S.stats.statusUpdates} status updates, ${S.stats.errors} errors.`);
+}
+
+function abortMigration() {
+  S.aborted = true;
+  log('warn', 'Aborting after current task…');
+  document.getElementById('btn-abort').style.display = 'none';
+}
+
+// ── Project ───────────────────────────────────────────────
+async function migrateProject(twProj, portfolioGid) {
+  // User map
+  const userMap = {};
+  try {
+    const d = await twFetch(`/projects/${twProj.id}/people.json`);
+    (d.people || []).forEach(p => {
+      const email = (p['email-address'] || '').toLowerCase();
+      const agid  = S.asanaByEmail[email];
+      if (agid) userMap[String(p.id)] = agid;
+    });
+  } catch (e) { log('warn', `  Members fetch failed: ${e.message}`); }
+
+  // Create project
+  let projectGid;
+  try {
+    const proj = await asanaPost('/projects', {
+      workspace: S.asanaWs,
+      name:      twProj.name,
+      notes:     stripHtml(twProj.description || ''),
+    });
+    projectGid = proj.data.gid;
+    log('success', `  Created: ${twProj.name} → ${projectGid}`);
+  } catch (e) {
+    log('error', `  Project create failed "${twProj.name}": ${e.message}`);
+    S.stats.errors++;
+    return;
+  }
+
+  if (portfolioGid) {
+    try { await asanaPost(`/portfolios/${portfolioGid}/addItem`, { item: projectGid }); }
+    catch (e) { log('warn', `  Portfolio add failed: ${e.message}`); }
+  }
+
+  const attachedCFs = new Set();
+
+  // Create the workflow Status custom field on this project upfront
+  let workflowCF = null;
+  if (S.opts.statusUpdates) {
+    workflowCF = await ensureWorkflowStatusCF(projectGid);
+  }
+
+  // Task lists → sections
+  let taskLists = [];
+  try {
+    const d = await twFetch(`/projects/${twProj.id}/tasklists.json`);
+    taskLists = d.tasklists || [];
+  } catch (e) { log('warn', `  Tasklists fetch failed: ${e.message}`); }
+
+  for (let si = 0; si < taskLists.length; si++) {
+    if (S.aborted) return;
+    const tl = taskLists[si];
+    let sectionGid;
+    try {
+      const sec = await asanaPost(`/projects/${projectGid}/sections`, { name: tl.name });
+      sectionGid = sec.data.gid;
+      log('info', `    § ${tl.name}`);
+    } catch (e) {
+      log('error', `    Section failed "${tl.name}": ${e.message}`);
+      S.stats.errors++;
+      continue;
+    }
+
+    // ── Fetch tasks — active + completed ─────────────────
+    // /completedtasks.json ignores tasklistId and returns workspace-wide tasks.
+    // The correct approach is the tasklist endpoint with includeCompletedTasks=yes
+    // which returns all tasks for that specific list in one call.
+    let tasks = [];
+    try {
+      if (S.opts.completion) {
+        const d = await twFetch(
+          `/tasklists/${tl.id}/tasks.json?nestSubTasks=yes&includeCompletedTasks=yes&nestSubTasks=yes`
+        );
+        tasks = d['todo-items'] || [];
+        const completedCount = tasks.filter(t => t.completed === true || t.completed === 'yes').length;
+        log('muted', `      ${tasks.length - completedCount} active + ${completedCount} completed`);
+      } else {
+        const d = await twFetch(`/tasklists/${tl.id}/tasks.json?nestSubTasks=yes`);
+        tasks = d['todo-items'] || [];
+      }
+    } catch (e) {
+      log('warn', `    Tasks fetch failed: ${e.message}`);
+    }
+
+    for (const twTask of tasks) {
+      if (S.aborted) return;
+      const taskGid = await migrateTask(
+        twTask, projectGid, sectionGid, userMap, attachedCFs, null, workflowCF
+      );
+      // Register TW task id → Asana GID for dependency wiring
+      if (taskGid) window._taskGidRegistry[String(twTask.id)] = taskGid;
+    }
+
+    // ── Wire dependencies for this section ────────────────
+    await resolvePendingDependencies();
+
+    setProjBar(twProj.id, Math.round(((si+1) / Math.max(taskLists.length,1)) * 85));
+  }
+
+  if (S.opts.milestones) await migrateMilestones(twProj.id, projectGid, userMap);
+  if (S.opts.statusUpdates) await migrateProjectStatus(twProj, projectGid);
+}
+
+// ── Task ──────────────────────────────────────────────────
+async function migrateTask(twTask, projectGid, sectionGid, userMap, attachedCFs, parentGid = null, workflowCF = null) {
+  const name  = twTask.content || 'Untitled Task';
+  const notes = stripHtml(twTask.description || '');
+  const dueOn = parseDate(twTask['due-date'] || twTask.dueDate);
+
+  // Completion — Teamwork uses boolean true or string "yes"
+  const completed = S.opts.completion
+    ? (twTask.completed === true || twTask.completed === 'yes' || twTask['completed'] === 1)
+    : false;
+
+  // Completed-on date — try all field name variants
+  const completedOn = S.opts.completion
+    ? parseDate(
+        twTask['completed-on'] || twTask['completedOn'] ||
+        twTask['completedOn']  || twTask['date-completed'] ||
+        twTask['dateCompleted'] || twTask['last-changed-on'] || ''
+      )
+    : null;
+
+  // Priority — Teamwork values: high, medium, low, none/""
+  const twPriority = (twTask['priority'] || '').toLowerCase().trim();
+  const asanaPriority = { high: 'high', medium: 'medium', low: 'low' }[twPriority] || null;
+
+  // Stage — from Teamwork board column (boardColumn.name)
+  const twStage = (twTask['boardColumn'] && twTask['boardColumn']['name'])
+    || twTask['board-column-name'] || twTask['columnName'] || '';
+
+  const assigneeGid = userMap[String(
+    twTask['responsible-party-id'] || twTask['responsiblePartyId'] || ''
+  )];
+
+  let fullNotes = notes;
+  if (completed && completedOn) {
+    fullNotes = fullNotes
+      ? `${fullNotes}\n\n[Completed on: ${completedOn}]`
+      : `[Completed on: ${completedOn}]`;
+  }
+
+  let taskGid;
+  try {
+    let task;
+    if (parentGid) {
+      const p = { name, notes: fullNotes };
+      if (dueOn)          p.due_on   = dueOn;
+      if (assigneeGid)    p.assignee = assigneeGid;
+      if (asanaPriority)  p.priority = asanaPriority; // Asana native priority field
+      task = await asanaPost(`/tasks/${parentGid}/subtasks`, p);
+    } else {
+      const p = { workspace: S.asanaWs, projects: [projectGid], name, notes: fullNotes };
+      if (dueOn)          p.due_on   = dueOn;
+      if (assigneeGid)    p.assignee = assigneeGid;
+      if (asanaPriority)  p.priority = asanaPriority;
+      task = await asanaPost('/tasks', p);
+      // Move to section BEFORE marking complete — section move resets completion
+      await asanaPost(`/sections/${sectionGid}/addTask`, { task: task.data.gid });
+    }
+    taskGid = task.data.gid;
+
+    // ── Mark complete via PUT after section placement ─────
+    // Note: Asana does NOT allow setting completed_at via the API.
+    // Setting completed:true is sufficient — Asana sets the timestamp automatically.
+    if (completed) {
+      try {
+        await asanaPut(`/tasks/${taskGid}`, { completed: true });
+      } catch (e) {
+        log('warn', `        Mark complete failed "${name}": ${e.message}`);
+      }
+    }
+
+    // ── Set Workflow Status custom field ──────────────────
+    const rawStatus = (
+      twTask['status'] || twTask['taskStatus'] || twTask['task-status'] || ''
+    ).toString().toLowerCase().trim().replace(/[\s\-]+/g, '_');
+
+    const workflowLabel = TW_TASK_STATUS_MAP[rawStatus] ||
+      WORKFLOW_STATUS_OPTIONS.find(o => o.toLowerCase() === rawStatus.replace(/_/g,' '));
+
+    if (workflowLabel && workflowCF && workflowCF.enumMap[workflowLabel]) {
+      try {
+        await asanaPut(`/tasks/${taskGid}`, {
+          custom_fields: { [workflowCF.cfGid]: workflowCF.enumMap[workflowLabel] }
+        });
+        log('muted', `        Status: ${workflowLabel}`);
+      } catch (e) {
+        log('warn', `        Status CF set failed: ${e.message}`);
+      }
+    }
+
+    // ── Set Priority custom field ─────────────────────────
+    if (asanaPriority && workflowCF && workflowCF.priorityCfGid && workflowCF.priorityEnumMap) {
+      const priorityLabel = { high: 'High', medium: 'Medium', low: 'Low' }[asanaPriority];
+      const priorityOptionGid = workflowCF.priorityEnumMap[priorityLabel];
+      if (priorityOptionGid) {
+        try {
+          await asanaPut(`/tasks/${taskGid}`, {
+            custom_fields: { [workflowCF.priorityCfGid]: priorityOptionGid }
+          });
+          log('muted', `        Priority: ${priorityLabel}`);
+        } catch (e) {
+          log('warn', `        Priority CF set failed: ${e.message}`);
+        }
+      }
+    }
+
+    // ── Set Stage custom field ────────────────────────────
+    if (twStage && workflowCF && workflowCF.stageCfGid) {
+      const stageOptionGid = await getOrCreateStageOption(twStage, workflowCF);
+      if (stageOptionGid) {
+        try {
+          await asanaPut(`/tasks/${taskGid}`, {
+            custom_fields: { [workflowCF.stageCfGid]: stageOptionGid }
+          });
+          log('muted', `        Stage: ${twStage}`);
+        } catch (e) {
+          log('warn', `        Stage CF set failed: ${e.message}`);
+        }
+      }
+    }
+
+    S.stats.tasks++;
+    updateStats();
+    log('info', `      ✓ ${name}${completed ? ' ✅' : ''}${workflowLabel ? ' ['+workflowLabel+']' : ''}${asanaPriority ? ' ['+asanaPriority+']' : ''}${twStage ? ' ['+twStage+']' : ''}`);
+  } catch (e) {
+    log('error', `      ✗ "${name}": ${e.message}`);
+    S.stats.errors++;
+    return null;
+  }
+
+  if (S.opts.tags)         await applyTags(twTask, taskGid);
+  if (S.opts.customfields) await applyCustomFields(twTask, taskGid, projectGid, attachedCFs);
+  if (S.opts.comments)     await applyComments(twTask, taskGid);
+  if (S.opts.attachments)  await applyAttachments(twTask, taskGid);
+
+  // ── Subtasks ──────────────────────────────────────────────
+  // Teamwork can return subtasks three different ways depending on plan/version:
+  // 1. Nested in task object as task.subTasks['todo-items'] (nestSubTasks=yes)
+  // 2. Via /tasks/{id}/subtasks.json  
+  // 3. Via /tasks/{id}/tasks.json (older API versions)
+  // Try all three — use whichever returns results first.
+
+  let subs = [];
+
+  // Method 1: nested in task object
+  const nested = (twTask.subTasks || twTask['sub-tasks'] || {})['todo-items'] || [];
+  if (nested.length) {
+    subs = nested;
+    log('muted', `        ${subs.length} subtask(s) found (nested)`);
+  }
+
+  // Method 2 & 3: explicit API fetch (always run — catches completed subtasks too)
+  if (twTask.id && (!subs.length || S.opts.completion)) {
+    let fetched = [];
+    try {
+      const r = await twFetch(`/tasks/${twTask.id}/subtasks.json?includeCompletedTasks=yes`);
+      fetched = r['todo-items'] || r.tasks || r['subtasks'] || [];
+    } catch (e) {
+      try {
+        const r2 = await twFetch(`/tasks/${twTask.id}/tasks.json?includeCompletedTasks=yes`);
+        fetched = r2['todo-items'] || [];
+      } catch (e2) { /* endpoint not available on this plan */ }
+    }
+
+    if (fetched.length) {
+      if (!subs.length) {
+        subs = fetched;
+        log('muted', `        ${subs.length} subtask(s) fetched via API`);
+      } else {
+        // Merge: add any completed subtasks not in the nested list
+        const existingIds = new Set(subs.map(s => String(s.id)));
+        const extras = fetched.filter(s => !existingIds.has(String(s.id)));
+        if (extras.length) {
+          subs = [...subs, ...extras];
+          log('muted', `        ${extras.length} additional completed subtask(s) merged`);
+        }
+      }
+    }
+  }
+
+  // Migrate each subtask under this parent task
+  for (const sub of subs) {
+    if (S.aborted) return taskGid;
+    const subGid = await migrateTask(
+      sub, projectGid, sectionGid, userMap, attachedCFs, taskGid, workflowCF
+    );
+    if (subGid) window._taskGidRegistry[String(sub.id)] = subGid;
+  }
+
+  // ── Dependencies ─────────────────────────────────────────
+  const predecessors = twTask['predecessors'] || twTask['dependencies'] || [];
+  if (predecessors.length && taskGid) {
+    if (!window._pendingDeps) window._pendingDeps = [];
+    for (const pred of predecessors) {
+      const predId = pred['id'] || pred['taskId'] || pred;
+      if (predId) {
+        window._pendingDeps.push({
+          taskGid,
+          dependsOnTwId: String(predId),
+        });
+      }
+    }
+  }
+
+  return taskGid;
+}
+
+// ── Tags ──────────────────────────────────────────────────
+async function applyTags(twItem, asanaTaskGid) {
+  for (const tag of getTaskTags(twItem)) {
+    const tagName = (tag.name || '').trim();
+    if (!tagName) continue;
+    try {
+      const tgid = await getOrCreateTag(tagName);
+      if (tgid) await asanaPost(`/tasks/${asanaTaskGid}/addTag`, { tag: tgid });
+    } catch (e) {
+      log('warn', `        Tag "${tagName}" failed: ${e.message}`);
+    }
+  }
+}
+
+// ── Custom fields ─────────────────────────────────────────
+async function applyCustomFields(twItem, taskGid, projectGid, attachedCFs) {
+  try {
+    const d = await twFetch(`/tasks/${twItem.id}/customfields.json`);
+    for (const f of (d.customFields || d.customfields || [])) {
+      const fname = (f.name || f.customFieldName || '').trim();
+      const fval  = String(f.value || f.customFieldValue || '').trim();
+      if (!fname || !fval) continue;
+      try {
+        const cfGid = await getOrCreateCF(fname, 'text');
+        if (!cfGid) continue;
+        if (!attachedCFs.has(cfGid)) {
+          try { await asanaPost(`/projects/${projectGid}/addCustomFieldSetting`, { custom_field: cfGid, is_important: false }); }
+          catch (e) {}
+          attachedCFs.add(cfGid);
+        }
+        await asanaPut(`/tasks/${taskGid}`, { custom_fields: { [cfGid]: fval } });
+      } catch (e) {
+        log('warn', `        CF "${fname}" failed: ${e.message}`);
+      }
+    }
+  } catch (e) {}
+}
+
+// ── Comments ──────────────────────────────────────────────
+async function applyComments(twItem, taskGid) {
+  try {
+    const d = await twFetch(`/tasks/${twItem.id}/comments.json`);
+    for (const c of (d.comments || [])) {
+      const author = `${c['author-firstname']||''} ${c['author-lastname']||''}`.trim();
+      await asanaPost(`/tasks/${taskGid}/stories`, {
+        text: `[${author}] ${stripHtml(c.body || '')}`
+      });
+      S.stats.comments++;
+      updateStats();
+    }
+  } catch (e) { log('warn', `        Comments failed: ${e.message}`); }
+}
+
+// ── Attachments & links ───────────────────────────────────
+async function applyAttachments(twItem, taskGid) {
+  try {
+    const d = await twFetch(`/tasks/${twItem.id}/files.json`);
+    const files = d.files || [];
+
+    for (const att of files) {
+      const downloadUrl = att.downloadURL || att.fileURL || att.download_url;
+      const linkUrl     = att.url || att.externalUrl || att.external_url;
+      const name        = att.name || att.fileName || 'attachment';
+      const isLink      = !downloadUrl && linkUrl;
+
+      if (isLink) {
+        // ── Linked URL — post as a task comment so it's visible ──
+        try {
+          const text = `[Link] ${name}: ${linkUrl}`;
+          await asanaPost(`/tasks/${taskGid}/stories`, { text });
+          log('info', `        🔗 Link: ${name} → ${linkUrl}`);
+          S.stats.comments++;
+          updateStats();
+        } catch (e) {
+          log('warn', `        Link "${name}" failed: ${e.message}`);
+        }
+
+      } else if (downloadUrl) {
+        // ── Downloadable file — upload to Asana ──────────────────
+        try {
+          const blob = await fetch(downloadUrl, {
+            headers: { 'Authorization': 'Basic ' + btoa(S.twKey + ':x') }
+          }).then(r => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.blob();
+          });
+          await asanaUploadAttachment(taskGid, name, blob);
+          log('info', `        ↑ ${name}`);
+        } catch (e) {
+          // If file download fails, fall back to posting the URL as a link comment
+          if (linkUrl) {
+            try {
+              await asanaPost(`/tasks/${taskGid}/stories`, {
+                text: `[Attachment — download failed, original link] ${name}: ${linkUrl}`
+              });
+              log('warn', `        ↑ ${name} — upload failed, link posted instead`);
+            } catch (e2) {}
+          } else {
+            log('warn', `        Attachment "${name}" failed: ${e.message}`);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    log('warn', `        Attachments/links fetch failed: ${e.message}`);
+  }
+}
+
+// ── Milestones ────────────────────────────────────────────
+async function migrateMilestones(twProjectId, asanaProjectGid, userMap) {
+  let milestones = [];
+  try {
+    const d = await twFetch(`/projects/${twProjectId}/milestones.json`);
+    milestones = d.milestones || [];
+  } catch (e) { return; }
+  if (!milestones.length) return;
+
+  let msSectionGid;
+  try {
+    const sec = await asanaPost(`/projects/${asanaProjectGid}/sections`, { name: 'Milestones' });
+    msSectionGid = sec.data.gid;
+  } catch (e) { log('warn', `  Milestones section failed: ${e.message}`); return; }
+
+  for (const ms of milestones) {
+    if (S.aborted) return;
+    try {
+      const completed   = S.opts.completion ? (ms.completed === true || ms.completed === 'yes') : false;
+      const dueOn       = parseDate(ms.deadline || ms['due-date']);
+      const assigneeGid = userMap[String(ms['responsible-party-id'] || '')];
+      const payload = {
+        workspace: S.asanaWs, projects: [asanaProjectGid],
+        name: ms.title || 'Milestone',
+        notes: stripHtml(ms.description || ''),
+        resource_subtype: 'milestone', completed,
+      };
+      if (dueOn)       payload.due_on   = dueOn;
+      if (assigneeGid) payload.assignee = assigneeGid;
+      const t = await asanaPost('/tasks', payload);
+      await asanaPost(`/sections/${msSectionGid}/addTask`, { task: t.data.gid });
+      if (S.opts.tags) {
+        const msTags = Array.isArray(ms.tags) ? ms.tags : (ms.tags || {}).tag || [];
+        for (const tag of msTags) {
+          const tagName = (tag.name || '').trim();
+          if (!tagName) continue;
+          try { const tgid = await getOrCreateTag(tagName); if (tgid) await asanaPost(`/tasks/${t.data.gid}/addTag`, { tag: tgid }); } catch (e) {}
+        }
+      }
+      S.stats.tasks++;
+      updateStats();
+      log('info', `    ✓ Milestone: ${ms.title}${completed ? ' ✅' : ''}`);
+    } catch (e) {
+      log('error', `    ✗ Milestone "${ms.title}": ${e.message}`);
+      S.stats.errors++;
+    }
+  }
+}
+
+// ── Dependency resolution ─────────────────────────────────
+// Called after each section's tasks are fully migrated.
+// Wires up any predecessor relationships collected during task migration.
+async function resolvePendingDependencies() {
+  const pending = window._pendingDeps || [];
+  if (!pending.length) return;
+
+  let resolved = 0;
+  let skipped  = 0;
+
+  for (const dep of pending) {
+    if (S.aborted) break;
+    const dependsOnGid = window._taskGidRegistry[dep.dependsOnTwId];
+    if (!dependsOnGid) { skipped++; continue; } // predecessor not yet migrated
+
+    try {
+      await asanaPost(`/tasks/${dep.taskGid}/addDependencies`, {
+        dependencies: [dependsOnGid],
+      });
+      resolved++;
+    } catch (e) {
+      // Asana requires Business/Enterprise for dependencies — log warning not error
+      if (e.message && e.message.includes('403')) {
+        log('warn', `  Dependencies require Asana Business plan or above`);
+        window._pendingDeps = []; // clear to avoid repeated 403s
+        return;
+      }
+      // Cross-project dependency — not supported in Asana, skip silently
+    }
+  }
+
+  window._pendingDeps = []; // clear after processing
+  if (resolved > 0) log('muted', `  ✓ Wired ${resolved} dependency relationship(s)`);
+  if (skipped  > 0) log('muted', `  ⚠ ${skipped} dependency predecessor(s) not found (cross-project or not migrated)`);
+}
+async function migrateProjectStatus(twProj, asanaProjectGid) {
+  try {
+    // Re-fetch full project record — summary list often omits status fields
+    let fullProj = twProj;
+    try {
+      const pd = await twFetch(`/projects/${twProj.id}.json`);
+      fullProj  = pd.project || twProj;
+      // Log raw status-related fields so we can see what Teamwork returns
+      const statusFields = {};
+      ['status','sub-status','subStatus','health','replyStatus','boardData'].forEach(k => {
+        if (fullProj[k] !== undefined) statusFields[k] = fullProj[k];
+      });
+      log('muted', `  TW status fields: ${JSON.stringify(statusFields)}`);
+    } catch (e) {
+      log('muted', `  Could not fetch full project: ${e.message}`);
+    }
+
+    // Try every possible field name and value variant
+    const candidates = [
+      fullProj['replyStatus'], fullProj['subStatus'], fullProj['sub-status'],
+      fullProj['health'],      fullProj['status'],
+      // boardData sometimes contains color
+      fullProj['boardData'] && fullProj['boardData']['color'],
+      fullProj['color'],
+      fullProj['defaultPrivacy'],
+    ].filter(v => v != null && v !== '' && typeof v === 'string');
+
+    let mapped = null;
+    for (const val of candidates) {
+      const key = val.toString().toLowerCase().trim().replace(/[\s\-]+/g, '_');
+      mapped = TW_STATUS_MAP[key] || TW_STATUS_MAP[val.toString().toLowerCase().trim()];
+      if (mapped) break;
+    }
+
+    if (mapped) {
+      try {
+        await asanaPost(`/projects/${asanaProjectGid}/project_statuses`, {
+          title: mapped.text,
+          text:  `[Migrated from Teamwork] ${mapped.text}`,
+          color: safeStatusColor(mapped.color),
+        });
+        S.stats.statusUpdates++;
+        updateStats();
+        log('success', `  ✓ Status: ${mapped.text}`);
+      } catch (e) {
+        log('warn', `  Status POST failed: ${e.message}`);
+      }
+    } else {
+      log('warn', `  No status matched. Raw values: ${JSON.stringify(candidates)} — share this with the developer to add mapping.`);
+    }
+
+    // Written status update messages — try all known endpoints
+    for (const endpoint of [
+      `/projects/${twProj.id}/updatenotifications.json`,
+      `/projects/${twProj.id}/updates.json`,
+      `/projects/${twProj.id}/project-updates.json`,
+    ]) {
+      try {
+        const ud = await twFetch(endpoint);
+        const updates = ud['project-update-notifications'] || ud['projectUpdates']
+          || ud['project-updates'] || ud['updates'] || ud['statuses'] || [];
+        if (!updates.length) continue;
+        log('muted', `  Found ${updates.length} status update(s)`);
+
+        for (const u of updates.slice(0, 20)) {
+          if (S.aborted) return;
+          const rawColor  = (u['health'] || u['status'] || u['color'] || '').toLowerCase().replace(/[\s\-]+/g, '_');
+          const uMapped   = TW_STATUS_MAP[rawColor] || { color: 'blue', text: 'Update' };
+          const author    = u['author-fullname'] || u['authorFullName']
+            || `${u['author-first-name']||''} ${u['author-last-name']||''}`.trim() || 'Unknown';
+          const body      = stripHtml(u.message || u.text || u.body || u.description || u.content || '');
+          const dateStr   = parseDate(u['date'] || u['datetime'] || u['created-at'] || u['createdAt'] || '') || '';
+          if (!body) continue;
+          try {
+            await asanaPost(`/projects/${asanaProjectGid}/project_statuses`, {
+              title: uMapped.text,
+              text:  `[${author}${dateStr ? ' · '+dateStr : ''}]\n${body}`,
+              color: safeStatusColor(uMapped.color),
+            });
+            S.stats.statusUpdates++;
+            updateStats();
+            log('muted', `    ✓ Update by ${author}`);
+          } catch (e) {
+            log('warn', `    Update POST failed: ${e.message}`);
+          }
+        }
+        break; // stop after first successful endpoint
+      } catch (e) { /* try next */ }
+    }
+  } catch (e) {
+    log('warn', `  Status migration failed: ${e.message}`);
+  }
+}
+
+</script>
+<script>
+window.onerror=function(msg,src,line,col,err){var w=document.getElementById('log-wrap');if(w){var d=document.createElement('div');d.className='log-line';d.innerHTML='<span class="log-time">ERR</span><span class="log-error">'+msg+' ('+(src||'?').split('/').pop()+':'+line+')</span>';w.appendChild(d);w.scrollTop=w.scrollHeight;}console.error(msg,err);return false;};
+window.onunhandledrejection=function(e){var w=document.getElementById('log-wrap');if(w){var d=document.createElement('div');d.className='log-line';d.innerHTML='<span class="log-time">ERR</span><span class="log-error">'+e.reason+'</span>';w.appendChild(d);w.scrollTop=w.scrollHeight;}console.error(e.reason);};
+async function launchMigration(){goTo(4);await new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r);});});try{await startMigration();}catch(e){var w=document.getElementById('log-wrap');if(w){var d=document.createElement('div');d.className='log-line';d.innerHTML='<span class="log-time">ERR</span><span class="log-error">Crashed: '+e.message+'</span>';w.appendChild(d);}var s=document.getElementById('mig-sub');if(s)s.textContent='Crashed — see log.';var b=document.getElementById('btn-back-to-config');if(b)b.disabled=false;var a=document.getElementById('btn-abort');if(a)a.style.display='none';console.error(e);}}
+async function launchDryRun(){goTo(4);await new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r);});});try{await startDryRun();}catch(e){var w=document.getElementById('log-wrap');if(w){var d=document.createElement('div');d.className='log-line';d.innerHTML='<span class="log-time">ERR</span><span class="log-error">Crashed: '+e.message+'</span>';w.appendChild(d);}var s=document.getElementById('mig-sub');if(s)s.textContent='Crashed — see log.';var b=document.getElementById('btn-back-to-config');if(b)b.disabled=false;console.error(e);}}
+</script>
+</body>
+</html>
